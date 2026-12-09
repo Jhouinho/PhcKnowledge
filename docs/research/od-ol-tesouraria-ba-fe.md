@@ -668,3 +668,82 @@ Leitura estática adicional dos triggers standard, sem extrapolar para outras ve
 - VY: o trigger de update recria OD e usa condição `valornp<>0 AND evalornp<>0`, enquanto o insert usa OR. Registar como assimetria de condição, sem concluir erro funcional sem conhecer a semântica dos valores e a regra de negócio.
 
 Este inventário é uma primeira leitura dos triggers de origem. Ainda falta percorrer todos os ramos, verificar triggers de delete/update complementares e cruzar com a Enciclopédia PHC. Não é ainda um fecho funcional das origens de OL.
+
+
+### 23. Investigação do fecho diário de Caixa (FE) — actualização 2026-12-09
+
+Esta secção acrescenta os resultados obtidos depois da consolidação de 27-11-2026. Mantém-se a distinção entre evidência estrutural, resultados da instalação, documentação funcional e código ainda não localizado.
+
+#### 23.1 Estrutura e dados observados em CSDefault202603
+
+A consulta ao catálogo SQL Server devolveu a seguinte estrutura de `dbo.FE`:
+
+| Campo | Tipo | Nulável | Valor por defeito |
+|---|---|---:|---|
+| `festamp` | char(25) | Não | `''` |
+| `data` | datetime | Não | `19000101` |
+| `saldof` | numeric(9) | Não | 0 |
+| `esaldof` | numeric(9) | Não | 0 |
+| `fechado` | bit | Não | 0 |
+| `quemfechou` | varchar(30) | Não | `''` |
+| `ousrinis` / `usrinis` | varchar(30) | Não | `''` |
+| `ousrdata` / `usrdata` | datetime | Não | `getdate()` |
+| `ousrhora` / `usrhora` | varchar(8) | Não | `''` |
+| `marcada` | bit | Não | 0 |
+
+A consulta de contagem e intervalo temporal devolveu:
+- `total_registos = 0`;
+- `dias_fechados` e `dias_abertos` = NULL, por não existirem linhas;
+- primeira e última data = NULL.
+
+A consulta dos 30 registos mais recentes também não devolveu linhas. Portanto, **FE existe estruturalmente, mas está vazia em CSDefault202603**. Não é possível observar nesta base um fecho efectuado, utilizador, reabertura ou evolução de saldos.
+
+#### 23.2 Triggers e código SQL pesquisado
+
+- A consulta ao catálogo não encontrou triggers próprios associados a FE.
+- Os três triggers de OL — `tr_ol_insert`, `tr_ol_update` e `tr_ol_delete` — aparecem activos e encriptados na base consultada. A coluna `definition` devolve NULL, embora a consulta de permissões tenha indicado `pode_ver_definicao=1`; isso não disponibilizou o texto.
+- A pesquisa por definições de objectos SQL devolveu, entre outros, procedures `dt_*` de integração antiga com Visual SourceSafe e `tr_tfd_delete`. Estes resultados não são evidência da rotina de fecho de FE. `tr_tfd_delete` pertence ao circuito de tarefas (`TFD/TF/CTT`) e não deve ser associado à tesouraria.
+- Não foi localizada procedure, trigger ou outra definição SQL visível que actualize `FE.fechado` ou `FE.quemfechou`.
+- A ausência de código visível nesta pesquisa não prova que a rotina não exista: pode estar no executável/aplicação PHC, em código de utilizador, noutro objecto não incluído na pesquisa ou numa camada não observada.
+
+#### 23.3 Regra funcional documentada e distinções
+
+A Enciclopédia PHC consultada anteriormente, nos tópicos **Fechar a Caixa** e **Parâmetros de Tesouraria**, descreve:
+- a operação de fecho marca o saldo diário como fechado e regista o utilizador;
+- os dias anteriores ainda abertos também são fechados;
+- os parâmetros **Password para movimentar a caixa em dias já fechados** e **Só se pode movimentar a caixa em dias já fechados com password** controlam a autorização para movimentar a Caixa em dias fechados.
+
+A operação identificada no PHC Gestão Desktop é **Gestão → Outras opções de Tesouraria → Fechar a Caixa**; existe também a opção separada **Observar os Fechos de Caixa**. A consulta/observação e a execução do fecho não devem ser confundidas.
+
+Manter separados três conceitos:
+1. fecho diário de Caixa da Tesouraria, associado a FE;
+2. bloqueio geral de documentos por data fechada;
+3. fecho de caixa/turno do POS.
+
+A documentação funcional não identifica por si só o nome da rotina interna, o SQL exacto executado, o mecanismo de reabertura ou o comportamento exacto após um movimento autorizado numa data fechada.
+
+#### 23.4 Estado actualizado
+
+| Questão | Estado em 2026-12-09 |
+|---|---|
+| Estrutura FE | Confirmada no catálogo de CSDefault202603 |
+| Existência de linhas FE na baseline | Não existem; 0 registos |
+| Trigger próprio FE | Não encontrado |
+| Triggers OL mantêm os saldos FE | Confirmado no script standard versionado; triggers instalados consultados estão encriptados |
+| Regra funcional do fecho | Descrita na Enciclopédia PHC |
+| Fecho dos dias anteriores ainda abertos | Descrito na Enciclopédia PHC |
+| Parâmetros de password para movimentos em dias fechados | Identificados na Enciclopédia PHC |
+| Código SQL que grava `fechado` / `quemfechou` | Não localizado |
+| Rotina de reabertura | Por identificar |
+| Efeito de movimento autorizado em dia fechado | Por confirmar |
+| Validação runtime na CSDefault202603 | Impossível nesta base vazia; não criar dados artificiais |
+
+#### 23.5 Próximos passos — sem repetir consultas já respondidas
+
+1. Quando houver acesso ao PHC Gestão Desktop, observar sem executar a operação os ecrãs **Observar os Fechos de Caixa** e **Fechar a Caixa**; registar campos, botões, filtros, mensagens e eventuais opções de reabertura.
+2. Consultar o artigo integral **Fechar a Caixa** da Enciclopédia PHC e preservar o texto relevante, se ainda não estiver disponível no corpus pesquisável do projecto.
+3. Identificar no cliente PHC o fluxo/menu e eventuais eventos ou código de utilizador associados à opção; não assumir que o nome visível corresponde ao nome interno da rotina.
+4. Esclarecer separadamente reabertura e movimentos em datas fechadas, incluindo a interacção dos dois parâmetros de password.
+5. Se for necessário testar escrita, usar apenas cópia descartável com dados controlados. Não criar movimentos nem FE na baseline standard.
+
+**Ponto de retoma:** a próxima acção de maior valor é obter a evidência funcional do ecrã/rotina PHC Desktop e o artigo integral da Enciclopédia. Não repetir pesquisas genéricas à estrutura de FE, nem tratar os procedimentos `dt_*` ou `tr_tfd_delete` como pistas do fecho de Caixa.
