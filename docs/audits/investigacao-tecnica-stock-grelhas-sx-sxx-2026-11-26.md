@@ -217,19 +217,32 @@ Na instalação:
 - Views `V_WS_STKARTIGOS*` / grelhas: **não presentes** nesta base (0 views com esses padrões).  
 - `ST.textteis`: coluna **inexistente** em `CSDefault202603` (`COL_LENGTH` = NULL). A pista anterior não se aplica a esta baseline.
 
-### 13.4 Divergência entre fontes (PR #42 — não integrada)
+### 13.4 Divergência entre fontes — evidência isolada revalidada
 
-A PR #42 documenta que uma exportação independente (Fonte B) contém manutenção de `SX.stock` em `tr_sl_*` e compromissos SX em BI/BO2, enquanto a Fonte A / script desta linha de trabalho não. **Não integrar a PR automaticamente**; não atribuir causa (versão/módulo/custom). Tratar como evidência de que implementações divergem.
+Documento dedicado: [evidencia-isolada-sx-stock-fontes-triggers-2026-12-10.md](evidencia-isolada-sx-stock-fontes-triggers-2026-12-10.md) (extrai e revalida a pista da PR #42 **sem** integrar a PR).
+
+| Fonte | Ficheiro | `SX.stock` nos `tr_sl_*` |
+|---|---|---|
+| A | `docs/sources/triggers phc.sql` | Não (só SGC/SGT em dimensões) |
+| B | `PhcKnowledgeScanner/triggers phc.sql` | Sim: cria combinação + actualiza `stock`; BI/BO2 mantêm `rescli`/`resfor`/`rescat`/`qttrec` |
+
+Na Fonte B, SX em transferências não filtra `trfa=0` (ST sim). SXX ausente em ambas. Causa da divergência: **desconhecida**.
+
+Guiões SQL trazidos da PR #42 (sem merge do restante):  
+[`inspeccao-schema-sx-sxx-phc-gestao-2026-11-27.sql`](../sql/inspeccao-schema-sx-sxx-phc-gestao-2026-11-27.sql),  
+[`perfil-funcional-sx-sxx-phc-gestao-2026-11-27.sql`](../sql/perfil-funcional-sx-sxx-phc-gestao-2026-11-27.sql).  
+O schema da inspecção já foi coberto na §13.1; o perfil em CSDefault (0 linhas) não acrescenta dados.
 
 ### 13.5 Estado após esta passagem
 
 | Tema | Estado |
 |---|---|
 | Schema SX/SXX + PK/índices | Fechado na CSDefault202603 |
-| Quem mantém `SX.stock` no SQL legível desta linha | Não encontrado |
-| Papel operacional SXX | Ainda não demonstrado (schema gémeo de SX sem `ststamp`/`lordem`) |
-| Inventário → SX | Rotina de lançamento STIC/STIL continua por localizar |
+| Quem mantém `SX.stock` | Fonte A: não; Fonte B: `tr_sl_*` (revalidado) |
+| Papel operacional SXX | Ainda não demonstrado |
+| Inventário → SX | Rotina STIC/STIL por localizar |
 | `ST.textteis` | Não existe nesta baseline |
 | Views Web de grelhas | Ausentes nesta baseline |
+| PR #42 | Não integrada; evidência isolada materializada |
 
-**Próximo passo útil:** procurar criação de combinações SX na aplicação / noutra fonte SQL validada (evidência isolada da PR #42), ou observar escritas numa cópia com artigo de grelha — sem testes em produção.
+**Próximo passo útil:** numa instalação, identificar se os `tr_sl_*` activos seguem A ou B (versão/build + definição), sem expor cliente; ou observar escritas numa cópia com artigo de grelha.

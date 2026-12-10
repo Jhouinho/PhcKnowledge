@@ -285,9 +285,9 @@ O grafo não é ERD físico e não afirma FKs SQL. O facto de uma ligação esta
 3. Não assumir equivalência BI2.precatstamp / EBIPRECAT sem prova.
 
 ### Prioridade 4 — SX / SXX e inventário com grelhas
-1. Schema e varredura SQL legível feitos (2026-12-10); não repetir na CSDefault vazia.
-2. Recuperar evidência isolada da PR #42 se for para confrontar `SX.stock` em `tr_sl_*`, sem merge automático.
-3. Localizar lançamento STIC/STIL; esclarecer SXX; `ST.textteis` não existe nesta baseline.
+1. Schema feito; evidência isolada A/B em [evidencia-isolada-sx-stock-fontes-triggers-2026-12-10.md](../audits/evidencia-isolada-sx-stock-fontes-triggers-2026-12-10.md) — não repetir nem merge da PR #42.
+2. Numa instalação: determinar se `tr_sl_*` seguem Fonte A ou B.
+3. Localizar lançamento STIC/STIL; esclarecer SXX; `ST.textteis` inexistente nesta baseline.
 
 ### Prioridade 5 — transferências de stock / CM2
 1. Guião executado em CSDefault202603 (2026-12-10): `trfa=1`, CM2 98=saída / 48=entrada. Ver [resultados SQL](../audits/resultados-sql-transferencias-cm2-biprecat-2026-12-10.md).

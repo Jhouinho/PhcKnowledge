@@ -62,8 +62,8 @@ Fonte canónica: docs/audits/investigacao-funcional-dossiers-internos-stock-cati
 | Transferências | ndos=5: stocks=1, cmstocks=98 (saída), cm2stocks=48 (entrada), trfa=1, producao=0, trocaequi=0; CM2 mudapcpond/mudapcult/entrada confirmados. | Reconciliação BI→SL→SA/ST e reversões em base com dados; não repetir guião nesta CSDefault. |
 | STIC/STIL | Inventários físicos e ligação dos movimentos SL ao cabeçalho STIC documentados. | Algoritmo de lançamento, casos sem movimentos e relação por linha; não assumir 1:1 STIL/SL. |
 | SAL | Estrutura de saldo detalhado por lote identificada. | Mecanismo que mantém os saldos por localizar. |
-| SX | Schema/PK em CSDefault; REL BI/FI/FN/ST; triggers SGC/SGT só dimensões; 0 linhas. | Quem escreve `SX.stock` no SQL legível desta linha: não encontrado (divergência PR #42 não integrada). |
-| SXX | Schema quase gémeo de SX; PK só `sxxstamp`; REL a ST; 0 linhas. | Papel operacional e sincronização com SX não demonstrados. |
+| SX | Schema/PK CSDefault; Fonte A sem `SX.stock`; Fonte B (`PhcKnowledgeScanner/triggers`) mantém `SX.stock` + cria combinações — evidência isolada 2026-12-10. | Qual família de triggers está activa em cada instalação; causa da divergência. |
+| SXX | Schema quase gémeo de SX; PK só `sxxstamp`; REL a ST; 0 linhas; sem escritas A/B. | Papel operacional e sincronização com SX não demonstrados. |
 | Produção PHC Gestão | Indicador BI.producao e contexto dos movimentos identificados. | Demonstrar circuito de consumo de componentes e entrada de produto acabado no PHC Gestão. Manufactor não é prova. |
 | OD/OL | Distinção OD/OL; matriz canónica de origens em matriz-origens-ol-phc-gestao-2026-12-10.md (inclui PR/OLBB). | Validar funcionalmente lacunas marcadas na matriz; não assumir conversão genérica OD→OL. |
 | BA/BL/BR/BX/BABR | Estrutura e ligações principais, reconciliação e riscos estáticos documentados. | Validação transaccional; tabelas BA/BR/BABR estavam vazias na baseline consultada; testar risco em tr_babr_delete e operações multi-linha. |
@@ -76,7 +76,7 @@ A PR #42 compara duas exportações:
 - Baseline CSDefault202603: os triggers SL analisados não escrevem em SX/SXX.
 - Fonte independente: tr_sl_insert/update/delete mantêm SX.stock; triggers BI/BO2 também mantêm compromissos SX (rescli, resfor, rescat, qttrec).
 
-Conclusão: não afirmar genericamente que os triggers não mantêm SX. Há implementações divergentes entre fontes; a causa não está demonstrada. Não atribuir a diferença a versão, módulo ou personalização sem prova. SXX continua sem função operacional demonstrada. A PR #42 não deve ser integrada automaticamente: recuperar apenas evidência validada e compatível com a documentação actual.
+Conclusão: não afirmar genericamente que os triggers não mantêm SX. Há implementações divergentes entre fontes; a causa não está demonstrada. Não atribuir a diferença a versão, módulo ou personalização sem prova. SXX continua sem função operacional demonstrada. A PR #42 não foi integrada; a evidência revalidada está em docs/audits/evidencia-isolada-sx-stock-fontes-triggers-2026-12-10.md.
 
 ## 5. Correcções de navegação/documentação
 
@@ -88,6 +88,7 @@ Conclusão: não afirmar genericamente que os triggers não mantêm SX. Há impl
 6. Retirar Manufactor das prioridades de produção; manter a investigação no PHC Gestão.
 7. Actualizar a continuidade de Stock: a PR #40 integrou o trabalho relevante; a PR #34 foi substituída/fechada e o guião SQL read-only está na main. Não indicar a antiga branch como activa.
 8. D-024/D-025 surgem na PR #30 divergente; não declarar que estão integradas/aprovadas na main sem recuperação e validação isolada do texto.
+9. A divergência SX da PR #42 foi recuperada como evidência isolada revalidada (`docs/audits/evidencia-isolada-sx-stock-fontes-triggers-2026-12-10.md`); a PR #42 em si não é integrada automaticamente.
 
 ## 6. Pendências concretas para a próxima sessão
 
@@ -125,4 +126,4 @@ Começar por este documento e depois ler:
 7. docs/audits/investigacao-tecnica-stock-grelhas-sx-sxx-2026-11-26.md
 8. docs/audits/investigacao-ciclo-devolucao-titulos-2026-11-27.md
 
-**Não começar uma nova investigação de raiz.** Coerência, matriz OL, BIPRECAT, CM2/transferências e schema SX/SXX estão feitos. Lacuna restante forte: mecanismo de `SX.stock` / papel SXX / lançamento inventário — fora do SQL legível desta baseline ou via evidência isolada da PR #42.
+**Não começar uma nova investigação de raiz.** Coerência, matriz OL, BIPRECAT, CM2, schema SX/SXX e evidência isolada Fonte A/B de `SX.stock` estão feitos. Próximo: classificar instalações (triggers A vs B) ou integrar a PR #44 na main; SXX/inventário continuam abertos.

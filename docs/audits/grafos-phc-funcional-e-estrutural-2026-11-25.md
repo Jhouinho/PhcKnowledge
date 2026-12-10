@@ -222,7 +222,7 @@ flowchart TB
 - REL: BI/FI/FN→SX (expressão com `armazem=1`), SX→ST, SXX→ST.
 - Script versionado: SGC/SGT só dimensões/delete em SX; SL actualiza ST/SA sem `SX.stock`; SXX sem escritas.
 - Views Web de grelhas e `ST.textteis` ausentes nesta baseline; `usp_stinvclc` encriptada e sem SX no extracto legível.
-- Divergência PR #42: outra fonte teria manutenção de `SX.stock` em `tr_sl_*` — não generalizar.
+- Divergência A/B revalidada: Fonte B mantém `SX.stock` em `tr_sl_*`; Fonte A não — ver evidência isolada 2026-12-10; não generalizar.
 
 #### Tesouraria — FT, RE, RD, PD, PO, LM/LR, LO/LP, OD, OL, BA/BL e reconciliação
 - FT pode criar OL quando `TD.lancaol=1` e existem correspondências necessárias em TD, FT2, FT3 e OC.
@@ -377,6 +377,6 @@ Esta secção prevalece sobre prioridades históricas contraditórias no restant
 - BIPRECAT: limpeza e lados `bistampfor`/`bistampcli` demonstrados; INSERT/UPDATE ausentes no SQL versionado; criação/conversão técnica por localizar fora desse material.
 - A investigação de produção incide apenas no PHC Gestão. Manufactor não é dependência nem prioridade.
 - Usar BO/BO2/BI para dossiers internos; não manter VO como prioridade autónoma sem evidência específica.
-- A divergência SX entre baseline e exportação independente está documentada na PR #42: não generalizar nenhuma das fontes nem atribuir causa sem prova.
+- A divergência SX A/B está em [evidencia-isolada-sx-stock-fontes-triggers-2026-12-10.md](evidencia-isolada-sx-stock-fontes-triggers-2026-12-10.md); PR #42 não integrada; não atribuir causa sem prova.
 
 Ver [Consolidação e ponto de retoma 10-12-2026](../knowledge/consolidacao-conhecimento-handoff-2026-12-10.md) para a matriz de conhecimento e a sequência de continuidade.
