@@ -45,9 +45,9 @@ A última `main` consultada está no commit:
 | Dossiers / stock cativo / pré-cativo / inventários | [Investigação de dossiers e stock cativo](../audits/investigacao-funcional-dossiers-internos-stock-cativo-precativo-2026-11-25.md), [stock e inventários](../audits/investigacao-funcional-stock-inventarios-2026-11-25.md), [síntese de rastreabilidade](../audits/sintese-rastreabilidade-dossiers-stock-inventarios-2026-11-25.md) | Documentação funcional e evidência de bases distintas; lacunas de BIPRECAT, inventário e valorização mantidas. |
 | Grafo PHC | [Grafo funcional e relações estruturais](../audits/grafos-phc-funcional-e-estrutural-2026-11-25.md) | Duas vistas: funcional e predicados observados; não é ERD físico nem afirma FKs. |
 | Stock / transferências / SX-SXX | [Handoff de stock](phc-stock-production-investigation-handoff-2026-11-25.md), [continuidade PHC Gestão](continuity-stock-phc-gestao-2026-11-27.md), [investigação SX/SXX](../audits/investigacao-tecnica-stock-grelhas-sx-sxx-2026-11-26.md), [síntese complementar de stock](../audits/investigacao-funcional-phc-stock-transferencias-producao-2026-11-27.md) | Inclui guião SQL read-only para pendências de transferências; manutenção de SX.stock e papel de SXX por identificar. |
-| OD / OL / BA / BL / BR / BX / BABR / FE | [Investigação de tesouraria](../research/od-ol-tesouraria-ba-fe.md) | Estrutura/configuração e riscos multi-linha documentados; actualização 2026-12-09 acrescenta estrutura FE, zero registos na baseline, ausência de trigger FE, triggers OL instalados encriptados e pendências da rotina aplicacional de fecho/reabertura. |
+| OD / OL / BA / BL / BR / BX / BABR | [Investigação de tesouraria](../research/od-ol-tesouraria-ba-fe.md) | Origens OD/OL e reconciliação documentadas; FE/POS excluídos do âmbito activo. O relatório mantém FE apenas como histórico. |
 | Devolução de títulos | [Ciclo de devolução CH/CHL/OY/OX/OL/CC](../audits/investigacao-ciclo-devolucao-titulos-2026-11-27.md) | Dois cenários empíricos; informação identificável anonimizada; compensação em CC e origem de `CHL.contado` permanecem por confirmar. |
-| VO | [Recuperação da investigação VO e dossiers](../audits/recuperacao-investigacao-funcional-vo-dossiers-2026-11-25.md) | Evidência recuperável insuficiente para fechar VO; manter como lacuna explícita. |
+| BO / BO2 / BI | [Recuperação da investigação de dossiers](../audits/recuperacao-investigacao-funcional-vo-dossiers-2026-11-25.md) | Usar a evidência recuperada para dossiers internos; não manter VO como prioridade autónoma sem evidência específica. |
 
 ### 2.2 Estado dos PRs de consolidação
 
@@ -94,9 +94,9 @@ Limites:
 - Os triggers instalados estavam encriptados e não foram comparados integralmente com o script standard.
 - Conclusões fechadas apenas para leitura estática/configuracional, não para validação transaccional.
 
-### 3.2 Tesouraria — OD / OL / BA / BL / BR / BX / BABR / FE
+### 3.2 Tesouraria — OD / OL / BA / BL / BR / BX / BABR (FE excluído)
 
-**Fonte canónica:** [relatório de investigação de tesouraria](../research/od-ol-tesouraria-ba-fe.md), cruzado com a Enciclopédia PHC.
+**Fonte canónica:** [relatório de investigação de tesouraria](../research/od-ol-tesouraria-ba-fe.md), cruzado com a Enciclopédia PHC. As secções FE são preservadas apenas como histórico e estão fora do âmbito activo, tal como o módulo POS.
 
 O modelo foi corrigido: **OD não é convertido genericamente em OL**. OD mantém previsões; documentos/operações de origem geram OL directamente quando ocorre uma liquidação efectiva. Em LM/LO, OD e OL são resultados paralelos da operação sobre o título.
 
@@ -233,9 +233,9 @@ Confirmado:
 
 **Estado:** relatório integrado na `main`; manter separadas observações, correlação com código e questões em aberto.
 
-### 3.9 VO — recuperação pendente
+### 3.9 Dossiers internos — BO / BO2 / BI
 
-O relatório de recuperação na main confirma que a análise de VO não ficou persistida com evidência suficiente. Não assumir que VO é sinónimo de BI nem que a análise de BI substitui a análise de VO.
+A recuperação documental refere-se a dossiers internos. Usar BO/BO2/BI como âmbito correcto; não manter VO como prioridade autónoma sem fonte específica que demonstre essa entidade e investigação.
 
 Para recuperar:
 1. obter as evidências originais da conversa/consultas;
@@ -298,7 +298,7 @@ Consulta de configuração executada em `CSDefault202603`; os resultados estão 
 3. Identificar o circuito completo de componentes e produto acabado.
 4. Não extrapolar documentação Manufactor.
 
-### Prioridade 6 — VO
+### Prioridade 6 — BO / BO2 / BI
 Recuperar evidências originais antes de reconstruir ou documentar conclusões.
 
 ## 6. Regras para actualizar o conhecimento
@@ -325,6 +325,11 @@ A investigação de OD/OL e da reconciliação bancária está integrada em [Inv
 
 O conhecimento de stock e as pendências SQL estão integrados em [Ponto de continuidade — investigação de stocks PHC Gestão](continuity-stock-phc-gestao-2026-11-27.md). O guião de leitura está em `docs/sql/pendentes-transferencias-stock-phc-gestao-2026-11-27.sql`; executar apenas quando houver acesso à base indicada e guardar os quatro conjuntos de resultados. Não repetir consultas já respondidas.
 
-**Próxima prioridade global:** localizar os fluxos aplicacionais de reconciliação bancária e fecho FE; preparar testes controlados multi-linha/multi-data numa cópia descartável; fechar a matriz de origens directas de OL; e retomar a investigação de SX/SXX, inventário físico e produção com a evidência já preservada. VO continua como lacuna documental independente.
+**Próxima prioridade global:** consolidar a matriz de origens directas de OL (incluindo PR, VZ, OX, OLBB, OW/OWLI, GPC e FACA/FACC/FACD), aprofundar BIPRECAT apenas na criação/conversão técnica, e retomar SX/SXX, inventário físico e produção PHC Gestão com a evidência já preservada. FE/POS estão excluídos. BO/BO2/BI substitui a referência VO no âmbito dos dossiers internos.
 
 **Este índice foi criado em 27-11-2026 e actualizado em 09-12-2026 para incorporar a continuação da investigação de FE. Os merges #31, #32, #38, #39 e #40 mantêm-se como histórico da consolidação. A integração documental não significa que os circuitos PHC estejam todos fechados ou validados em runtime.**
+
+
+## Actualização de continuidade — 10-12-2026
+
+A leitura activa deste índice é complementada e, em caso de contradição de prioridades, subordinada ao documento [Consolidação e ponto de retoma 10-12-2026](consolidacao-conhecimento-handoff-2026-12-10.md). FE/POS estão excluídos; Manufactor não é prioridade; dossiers internos são BO/BO2/BI; a matriz de origens OL e a lacuna técnica de BIPRECAT estão discriminadas nesse documento. O relatório OD/OL/FE conserva o histórico FE, mas não reabre a investigação.
