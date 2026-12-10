@@ -32,9 +32,11 @@ Em cada investigação, separar sempre:
 
 ## 2. Estado do conhecimento no GitHub
 
-A última `main` consultada está no commit:
+A última `main` alinhada nesta continuidade está no commit:
 
-`3e4c2b980531abb63006c0427d5d19950bbac470` — `docs(readme): link VO and internal dossier recovery audit`.
+`e5aa007` — `docs(treasury): actualizar investigação do fecho diário FE`.
+
+A consolidação activa e o ponto de retoma estão na [PR #44](https://github.com/Jhouinho/PhcKnowledge/pull/44) (`docs/consolidacao-conhecimento-handoff-2026-12-10`), subordinados a [Consolidação e ponto de retoma 10-12-2026](consolidacao-conhecimento-handoff-2026-12-10.md).
 
 ### 2.1 Conhecimento já integrado na main
 
@@ -45,7 +47,7 @@ A última `main` consultada está no commit:
 | Dossiers / stock cativo / pré-cativo / inventários | [Investigação de dossiers e stock cativo](../audits/investigacao-funcional-dossiers-internos-stock-cativo-precativo-2026-11-25.md), [stock e inventários](../audits/investigacao-funcional-stock-inventarios-2026-11-25.md), [síntese de rastreabilidade](../audits/sintese-rastreabilidade-dossiers-stock-inventarios-2026-11-25.md) | Documentação funcional e evidência de bases distintas; lacunas de BIPRECAT, inventário e valorização mantidas. |
 | Grafo PHC | [Grafo funcional e relações estruturais](../audits/grafos-phc-funcional-e-estrutural-2026-11-25.md) | Duas vistas: funcional e predicados observados; não é ERD físico nem afirma FKs. |
 | Stock / transferências / SX-SXX | [Handoff de stock](phc-stock-production-investigation-handoff-2026-11-25.md), [continuidade PHC Gestão](continuity-stock-phc-gestao-2026-11-27.md), [investigação SX/SXX](../audits/investigacao-tecnica-stock-grelhas-sx-sxx-2026-11-26.md), [síntese complementar de stock](../audits/investigacao-funcional-phc-stock-transferencias-producao-2026-11-27.md) | Inclui guião SQL read-only para pendências de transferências; manutenção de SX.stock e papel de SXX por identificar. |
-| OD / OL / BA / BL / BR / BX / BABR | [Investigação de tesouraria](../research/od-ol-tesouraria-ba-fe.md) | Origens OD/OL e reconciliação documentadas; FE/POS excluídos do âmbito activo. O relatório mantém FE apenas como histórico. |
+| OD / OL / BA / BL / BR / BX / BABR | [Matriz de origens OL](matriz-origens-ol-phc-gestao-2026-12-10.md), [Investigação de tesouraria](../research/od-ol-tesouraria-ba-fe.md) | Matriz reutilizável das origens OL; detalhe histórico no relatório. FE/POS excluídos do âmbito activo. |
 | Devolução de títulos | [Ciclo de devolução CH/CHL/OY/OX/OL/CC](../audits/investigacao-ciclo-devolucao-titulos-2026-11-27.md) | Dois cenários empíricos; informação identificável anonimizada; compensação em CC e origem de `CHL.contado` permanecem por confirmar. |
 | BO / BO2 / BI | [Recuperação da investigação de dossiers](../audits/recuperacao-investigacao-funcional-vo-dossiers-2026-11-25.md) | Usar a evidência recuperada para dossiers internos; não manter VO como prioridade autónoma sem evidência específica. |
 
@@ -61,7 +63,8 @@ A última `main` consultada está no commit:
 | [#34 — stock (branch original)](https://github.com/Jhouinho/PhcKnowledge/pull/34) | Stock / transferências | Fechado como substituído pelo #40; conteúdo preservado. |
 | [#37 — stock complementar](https://github.com/Jhouinho/PhcKnowledge/pull/37) | Stock / produção / Manufactor | Fechado como substituído pelo #40; relatório preservado. |
 | [#35 — primeira passagem BO](https://github.com/Jhouinho/PhcKnowledge/pull/35) | BO / assinatura / BOTXT | Fechado como documentação preliminar redundante; factos centrais preservados nos relatórios #31 e #32. |
-| [#36 — índice anterior](https://github.com/Jhouinho/PhcKnowledge/pull/36) | Continuidade | A actualizar/substituir por este PR, para reflectir os merges realizados. |
+| [#36 — índice anterior](https://github.com/Jhouinho/PhcKnowledge/pull/36) | Continuidade | Substituído pelo índice actual e pela consolidação #44. |
+| [#44 — consolidação e handoff](https://github.com/Jhouinho/PhcKnowledge/pull/44) | Continuidade / matriz OL | Em revisão; handoff 10-12-2026 e matriz de origens OL. |
 
 ### 2.3 Auditoria de sobreposição e resultado da consolidação
 
@@ -266,40 +269,36 @@ O grafo não é ERD físico e não afirma FKs SQL. O facto de uma ligação esta
 
 ## 5. Prioridades para a próxima investigação
 
-### Prioridade 1 — configuração e validação de tesouraria
-1. Estrutura física de BA, BL, BR, BX e BABR confirmada no catálogo SQL de `CSDefault202603`: PK, índices e ausência de FKs estão registados em [Investigação de tesouraria](../research/od-ol-tesouraria-ba-fe.md).
-2. Investigar o risco lógico de `tr_babr_delete`: repõe `reco=0` sem verificar outras associações; confirmar com dados e fluxo aplicacional se a remoção pode ser parcial.
-3. Localizar o fluxo aplicacional de criação/remoção de BABR. Para FE, obter os ecrãs/operação PHC Desktop **Observar os Fechos de Caixa** e **Fechar a Caixa**, artigo integral da Enciclopédia, rotina de reabertura e comportamento de movimentos em dias fechados (ver secção 23 do relatório).
-4. Auditar operações multi-linha nos triggers OL/BA e validar em ambiente descartável.
+**Âmbito activo (10-12-2026):** FE e POS excluídos; Manufactor fora; dossiers = BO/BO2/BI. Em caso de contradição, prevalece o [handoff 10-12-2026](consolidacao-conhecimento-handoff-2026-12-10.md).
 
-Consulta de configuração executada em `CSDefault202603`; os resultados estão incorporados no [relatório de tesouraria](../research/od-ol-tesouraria-ba-fe.md): TSRE ndoc 1/2 têm `movinc=0`, `cmcc=0`, `cmccn=NULL`; TSRD ndoc 1 tem `regrd=0` e ndoc 2 tem `regrd=1`; CM1 30 e 81 têm ambos a descrição `Anula. Letra`.
+### Prioridade 1 — matriz de origens OL (conhecimento reutilizável)
+1. Fonte canónica: [Matriz de origens OL](matriz-origens-ol-phc-gestao-2026-12-10.md).
+2. A análise estática de FT/RE/RD/PD/PO/LM/LO/PR/VZ/OX/OLBB/OW/OWLI/GPC/FACA/FACC/FACD e a distinção VY→OD já estão materializadas nessa matriz.
+3. Validar funcionalmente apenas as lacunas marcadas (ex.: transição FACA zero→valor; dois lados OX/OLBB; modos OW/OWLI).
+4. Detalhe histórico permanece em [Investigação de tesouraria](../research/od-ol-tesouraria-ba-fe.md); as secções FE são só histórico.
 
-### Prioridade 2 — outras origens directas de OL
-1. Aprofundar PR, VY/VZ, OX, OLBB, OW/OWLI, GPC e FACA/FACC/FACD.
-2. Distinguir criação, actualização e limpeza em cada trigger.
-3. Cruzar cada circuito com a Enciclopédia antes de classificar a função.
+### Prioridade 2 — reconciliação bancária (sem reabrir FE)
+1. Estrutura BA/BL/BR/BX/BABR e risco de `tr_babr_delete` já documentados no relatório de tesouraria.
+2. Localizar o fluxo aplicacional de criação/remoção de BABR.
+3. Auditar operações multi-linha BA em ambiente descartável; BA/BR/BABR estavam vazias na baseline.
 
-### Prioridade 3 — SX / SXX e inventário com grelhas
-1. Procurar todas as rotinas SQL que escrevem em SX/SXX, não apenas triggers SL.
-2. Rever Dic/Rel e definições completas de SX/SXX.
-3. Localizar a rotina de lançamento STIC/STIL.
-4. Encontrar a cadeia de chamada de `usp_stinvclc`, sem a assumir como lançador.
-5. Esclarecer o papel de `ST.textteis`.
-6. Separar evidência SQL, aplicação PHC e documentação/registos de assistência.
+### Prioridade 3 — BIPRECAT (criação/conversão técnica)
+1. Limpeza já documentada; não repetir essa leitura.
+2. Localizar INSERT/UPDATE e a interacção do Monitor de Cativação.
+3. Não assumir equivalência BI2.precatstamp / EBIPRECAT sem prova.
 
-### Prioridade 4 — BO e dossiers internos
-1. Revalidar integralmente `tr_bo_insert/update/delete`.
-2. Cruzar assinatura/importação com Enciclopédia.
-3. Identificar efeitos em BI, stock, tesouraria e dossiers relacionados apenas se houver evidência.
+### Prioridade 4 — SX / SXX e inventário com grelhas
+1. Procurar rotinas SQL que escrevem em SX/SXX, não apenas triggers SL.
+2. Localizar lançamento STIC/STIL; esclarecer SXX e `ST.textteis`.
+3. Não generalizar a divergência entre fontes (PR #42).
 
-### Prioridade 5 — produção e movimentos
-1. Fechar a semântica de OFC/OCI/OMI/OCP/OPT com fontes PHC Gestão/CS.
-2. Distinguir reservas, consumo físico, produção e valorização.
-3. Identificar o circuito completo de componentes e produto acabado.
-4. Não extrapolar documentação Manufactor.
+### Prioridade 5 — transferências de stock / CM2
+1. Quando houver acesso SQL, executar `docs/sql/pendentes-transferencias-stock-phc-gestao-2026-11-27.sql`.
+2. Fechar sinais CM2 e reversões; ver [continuidade Stock](continuity-stock-phc-gestao-2026-11-27.md).
 
-### Prioridade 6 — BO / BO2 / BI
-Recuperar evidências originais antes de reconstruir ou documentar conclusões.
+### Prioridade 6 — BO / dossiers internos e produção PHC Gestão
+1. Revalidar `tr_bo_*` e efeitos demonstráveis; não manter VO autónomo.
+2. Produção: consumo/entrada no PHC Gestão apenas; não extrapolar Manufactor.
 
 ## 6. Regras para actualizar o conhecimento
 
@@ -325,11 +324,11 @@ A investigação de OD/OL e da reconciliação bancária está integrada em [Inv
 
 O conhecimento de stock e as pendências SQL estão integrados em [Ponto de continuidade — investigação de stocks PHC Gestão](continuity-stock-phc-gestao-2026-11-27.md). O guião de leitura está em `docs/sql/pendentes-transferencias-stock-phc-gestao-2026-11-27.sql`; executar apenas quando houver acesso à base indicada e guardar os quatro conjuntos de resultados. Não repetir consultas já respondidas.
 
-**Próxima prioridade global:** consolidar a matriz de origens directas de OL (incluindo PR, VZ, OX, OLBB, OW/OWLI, GPC e FACA/FACC/FACD), aprofundar BIPRECAT apenas na criação/conversão técnica, e retomar SX/SXX, inventário físico e produção PHC Gestão com a evidência já preservada. FE/POS estão excluídos. BO/BO2/BI substitui a referência VO no âmbito dos dossiers internos.
+**Próxima prioridade global:** a matriz estática de origens OL está em [matriz-origens-ol-phc-gestao-2026-12-10.md](matriz-origens-ol-phc-gestao-2026-12-10.md). A seguir: validar só as lacunas marcadas nessa matriz; aprofundar BIPRECAT na criação/conversão técnica; retomar SX/SXX, inventário físico, CM2/transferências (com SQL) e produção PHC Gestão. FE/POS excluídos. BO/BO2/BI substitui VO.
 
 **Este índice foi criado em 27-11-2026 e actualizado em 09-12-2026 para incorporar a continuação da investigação de FE. Os merges #31, #32, #38, #39 e #40 mantêm-se como histórico da consolidação. A integração documental não significa que os circuitos PHC estejam todos fechados ou validados em runtime.**
 
 
 ## Actualização de continuidade — 10-12-2026
 
-A leitura activa deste índice é complementada e, em caso de contradição de prioridades, subordinada ao documento [Consolidação e ponto de retoma 10-12-2026](consolidacao-conhecimento-handoff-2026-12-10.md). FE/POS estão excluídos; Manufactor não é prioridade; dossiers internos são BO/BO2/BI; a matriz de origens OL e a lacuna técnica de BIPRECAT estão discriminadas nesse documento. O relatório OD/OL/FE conserva o histórico FE, mas não reabre a investigação.
+A leitura activa deste índice é complementada e, em caso de contradição de prioridades, subordinada ao documento [Consolidação e ponto de retoma 10-12-2026](consolidacao-conhecimento-handoff-2026-12-10.md). FE/POS estão excluídos; Manufactor não é prioridade; dossiers internos são BO/BO2/BI; a matriz canónica de origens OL está em [matriz-origens-ol-phc-gestao-2026-12-10.md](matriz-origens-ol-phc-gestao-2026-12-10.md); a lacuna técnica de BIPRECAT permanece aberta. O relatório OD/OL/FE conserva o histórico FE, mas não reabre a investigação.

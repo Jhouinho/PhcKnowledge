@@ -14,7 +14,8 @@
 
 ## 2. Origens de OL — conhecimento já disponível
 
-O relatório docs/research/od-ol-tesouraria-ba-fe.md contém um inventário mais completo do que o grafo e o índice anteriores:
+**Fonte canónica reutilizável:** [matriz-origens-ol-phc-gestao-2026-12-10.md](matriz-origens-ol-phc-gestao-2026-12-10.md).  
+O relatório docs/research/od-ol-tesouraria-ba-fe.md permanece como detalhe histórico; a matriz consolida a classificação e fecha o detalhe estático de PR e OLBB:
 
 | Origem | Evidência encontrada | Estado |
 |---|---|---|
@@ -63,7 +64,7 @@ O relatório de dossiers já contém esta informação; não criar relatório pa
 | SX | Saldos por artigo/armazém/cor/tamanho identificados. | Mecanismo que actualiza SX.stock por localizar. |
 | SXX | Objecto e ligação declarada a ST identificados. | Papel operacional e relação com SX não demonstrados. |
 | Produção PHC Gestão | Indicador BI.producao e contexto dos movimentos identificados. | Demonstrar circuito de consumo de componentes e entrada de produto acabado no PHC Gestão. Manufactor não é prova. |
-| OD/OL | Distinção entre previsões OD e movimentos efectivos OL; várias origens e condições documentadas. | Validar funcionalmente origens condicionais ainda abertas; não assumir conversão genérica OD→OL. |
+| OD/OL | Distinção OD/OL; matriz canónica de origens em matriz-origens-ol-phc-gestao-2026-12-10.md (inclui PR/OLBB). | Validar funcionalmente lacunas marcadas na matriz; não assumir conversão genérica OD→OL. |
 | BA/BL/BR/BX/BABR | Estrutura e ligações principais, reconciliação e riscos estáticos documentados. | Validação transaccional; tabelas BA/BR/BABR estavam vazias na baseline consultada; testar risco em tr_babr_delete e operações multi-linha. |
 | CH/CHL/OY/OX/OL/CC | Dois cenários reais de devolução em cópia de testes; inversão de transferência em OL observada. | Origem de CHL.contado e efeitos compensatórios em CC/RE por esclarecer; não generalizar os dois cenários. |
 | BIPRECAT | Funcionamento funcional e operações de limpeza documentados. | Criação, actualização e conversão técnica por localizar. |
@@ -90,10 +91,11 @@ Conclusão: não afirmar genericamente que os triggers não mantêm SX. Há impl
 ## 6. Pendências concretas para a próxima sessão
 
 ### Sem computador / sem acesso SQL
-- Rever estaticamente os triggers já disponíveis para completar a matriz de origens OL, sem repetir o que está acima.
+- A matriz estática de origens OL está materializada em matriz-origens-ol-phc-gestao-2026-12-10.md; não repetir a varredura PR/OLBB/VZ/OX/OW/GPC/FACA.
+- Validar apenas as lacunas funcionais marcadas na matriz (FACA, OX/OLBB, OW/OWLI) ou cruzar Enciclopédia para essas origens.
+- Próxima lacuna técnica de maior valor após OL: localizar INSERT/UPDATE de BIPRECAT no script, sem criar relatório paralelo.
 - Confrontar os relatórios específicos de SAL, SX/SXX, inventários, produção e devolução de títulos com o índice/grafo.
 - Preparar a revisão isolada de D-024/D-025; não integrar a PR #30 inteira.
-- Actualizar documentação de navegação para que não contenha prioridades excluídas nem branches/PR antigas como activas.
 
 ### Quando houver acesso à base
 - Executar apenas docs/sql/pendentes-transferencias-stock-phc-gestao-2026-11-27.sql, guardar os quatro conjuntos de resultados e responder às perguntas registadas no documento de continuidade Stock.
@@ -113,12 +115,13 @@ Conclusão: não afirmar genericamente que os triggers não mantêm SX. Há impl
 ## 8. Ponto de entrada para o novo chat
 
 Começar por este documento e depois ler:
-1. docs/knowledge/indice-investigacao-funcional-phc-continuidade-2026-11-27.md
-2. docs/audits/grafos-phc-funcional-e-estrutural-2026-11-25.md
-3. docs/research/od-ol-tesouraria-ba-fe.md (usar apenas OD/OL/BA/BL/BR/BX/BABR; FE é histórico excluído)
-4. docs/audits/investigacao-funcional-dossiers-internos-stock-cativo-precativo-2026-11-25.md
-5. docs/knowledge/continuity-stock-phc-gestao-2026-11-27.md
-6. docs/audits/investigacao-tecnica-stock-grelhas-sx-sxx-2026-11-26.md
-7. docs/audits/investigacao-ciclo-devolucao-titulos-2026-11-27.md
+1. docs/knowledge/matriz-origens-ol-phc-gestao-2026-12-10.md
+2. docs/knowledge/indice-investigacao-funcional-phc-continuidade-2026-11-27.md
+3. docs/audits/grafos-phc-funcional-e-estrutural-2026-11-25.md
+4. docs/research/od-ol-tesouraria-ba-fe.md (usar apenas OD/OL/BA/BL/BR/BX/BABR; FE é histórico excluído)
+5. docs/audits/investigacao-funcional-dossiers-internos-stock-cativo-precativo-2026-11-25.md
+6. docs/knowledge/continuity-stock-phc-gestao-2026-11-27.md
+7. docs/audits/investigacao-tecnica-stock-grelhas-sx-sxx-2026-11-26.md
+8. docs/audits/investigacao-ciclo-devolucao-titulos-2026-11-27.md
 
-**Não começar uma nova investigação de raiz.** Primeiro validar a coerência documental desta consolidação; depois escolher uma única lacuna técnica com maior valor e evidência disponível.
+**Não começar uma nova investigação de raiz.** A coerência documental e a matriz OL estática estão feitas nesta continuidade. Escolher a seguir uma única lacuna: BIPRECAT (criação técnica), lacunas funcionais da matriz OL, ou SX/SXX/inventário/produção com a evidência já preservada.

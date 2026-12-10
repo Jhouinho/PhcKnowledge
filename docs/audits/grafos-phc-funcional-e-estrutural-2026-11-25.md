@@ -157,28 +157,28 @@ flowchart TB
     BABR -.->|"marca BA.reco e BR.reco"| BR
     BA -.->|"reco / extracto por bastamp"| ML
   end
-  subgraph OL_PENDING["Outras tabelas com efeitos em OL — por estudar"]
-    PR["PR — função por estudar"]
-    VZ["VZ — função por estudar"]
-    OX["OX — função por estudar"]
-    OLBB["OLBB — função por estudar"]
-    OW["OW — função por estudar"]
-    OWLI["OWLI — função por estudar"]
-    GPC["GPC — função por estudar"]
-    FACA["FACA — função por estudar"]
-    FACC["FACC — função por estudar"]
-    FACD["FACD — função por estudar"]
+  subgraph OL_OTHER["Outras origens directas de OL — análise estática disponível"]
+    PR["PR — pagamento; lol=1"]
+    VZ["VZ — comissões processadas"]
+    OX["OX — transferência tesouraria"]
+    OLBB["OLBB — transferência BB; origem BB"]
+    OW["OW — lançamento cabeçalho"]
+    OWLI["OWLI — lançamento por linhas"]
+    GPC["GPC — olbancos=1"]
+    FACA["FACA — valor não zero"]
+    FACC["FACC — comissão"]
+    FACD["FACD — custo"]
   end
-  PR -.->|"trigger scan: escreve em OL; semântica pendente"| OL
-  VZ -.->|"trigger scan: escreve em OL; semântica pendente"| OL
-  OX -.->|"trigger scan: escreve em OL; semântica pendente"| OL
-  OLBB -.->|"trigger scan: escreve em OL; semântica pendente"| OL
-  OW -.->|"trigger scan: escreve em OL; semântica pendente"| OL
-  OWLI -.->|"trigger scan: escreve em OL; semântica pendente"| OL
-  GPC -.->|"trigger scan: escreve em OL; semântica pendente"| OL
-  FACA -.->|"trigger scan: escreve em OL; semântica pendente"| OL
-  FACC -.->|"trigger scan: escreve em OL; semântica pendente"| OL
-  FACD -.->|"trigger scan: escreve em OL; semântica pendente"| OL
+  PR -.->|"estático: cria/actualiza/elimina OL; validação funcional pendente"| OL
+  VZ -.->|"estático: cria/actualiza/elimina OL se process=1"| OL
+  OX -.->|"estático: até dois OL de transferência"| OL
+  OLBB -.->|"estático: até dois OL; stamps olbbstamp e C+olbbstamp"| OL
+  OW -.->|"estático: condicional ollinhas/owliolcod e sem OZ/PO/RE"| OL
+  OWLI -.->|"estático: condicional modo linhas"| OL
+  GPC -.->|"estático: cria OL se olbancos=1"| OL
+  FACA -.->|"estático: INSERT se valor<>0; UPDATE sem reposição"| OL
+  FACC -.->|"estático: elimina e recria em UPDATE"| OL
+  FACD -.->|"estático: elimina e recria em UPDATE"| OL
 
 
   subgraph PRE["Pré-cativação e reservas"]
@@ -195,8 +195,8 @@ flowchart TB
   classDef complete fill:#86EFAC,stroke:#15803D,color:#14532D,stroke-width:2px;
   classDef partial fill:#FDE68A,stroke:#B45309,color:#713F12,stroke-width:1.5px;
   classDef untouched fill:#FCA5A5,stroke:#B91C1C,color:#7F1D1D,stroke-width:1.5px;
-  class BO,BO2,BI,FT,FI,TD,FT2,TS,FN,CM1,CM2,SL,ST,SA,SV,SX,SXX,SGC,SGT,STIC,STIL,OC,OD,OL,CH,CHL,CC,FC,RE,TSRE,RD,TSRD,PD,PO,FO,LR,LM,LP,LO,VY,CHF,BA,BL,BX,BR,BABR,ML,FE,BIPRECAT partial;
-  class PR,VZ,OX,OLBB,OW,OWLI,GPC,FACA,FACC,FACD,SE,OFC,OCI,OMI,OCP,OPT untouched;
+  class BO,BO2,BI,FT,FI,TD,FT2,TS,FN,CM1,CM2,SL,ST,SA,SV,SX,SXX,SGC,SGT,STIC,STIL,OC,OD,OL,CH,CHL,CC,FC,RE,TSRE,RD,TSRD,PD,PO,FO,LR,LM,LP,LO,VY,CHF,BA,BL,BX,BR,BABR,ML,BIPRECAT,PR,VZ,OX,OLBB,OW,OWLI,GPC,FACA,FACC,FACD partial;
+  class SE,OFC,OCI,OMI,OCP,OPT untouched;
 ```
 
 ### 2.1 Leitura por domínio
@@ -345,14 +345,15 @@ Cada ligação futura deve ser classificada como:
 
 ## 5. Prioridades para continuar a investigação
 
-1. **Tesouraria — configuração e validação:** confirmar valores TSRE (`movinc`, `cmcc`, `cmccn`), TSRD (`regrd`) e descrições CM1 30/81; validar em ambiente descartável os circuitos RE/RD/PD/PO/LM/LO.
-2. **Reconciliação bancária:** confirmar estrutura, índices e cardinalidades de BA/BL/BR/BX/BABR; localizar no código aplicacional a criação/remoção das associações BABR.
-3. **Outras origens directas de OL:** aprofundar PR, VY/VZ, OX, OLBB, OW/OWLI, GPC e FACA/FACC/FACD. Distinguir criação, actualização e limpeza.
-4. **Origens OL:** integrar no grafo as origens já estudadas (PR, VZ, OX, OLBB, OW/OWLI, GPC, FACA/FACC/FACD) e distinguir VY como origem de OD.
-5. **SX/SXX:** localizar quem cria e actualiza `SX.stock`, esclarecer SXX e o circuito do inventário com grelhas.
-6. **BO / dossiers internos:** cruzar Dic, Rel, triggers integrais e Enciclopédia; determinar apenas depois os efeitos em BI, stock e tesouraria.
-7. **Produção:** fechar o percurso real de consumo/entrada no PHC Gestão/CS, sem extrapolar Manufactor.
-8. **BO / BO2 / BI:** consolidar a recuperação de dossiers internos; não manter VO como tema autónomo sem evidência.
+Prioridades activas (10-12-2026). FE/POS estão excluídos.
+
+1. **Matriz de origens OL:** usar [matriz-origens-ol-phc-gestao-2026-12-10.md](../knowledge/matriz-origens-ol-phc-gestao-2026-12-10.md) como fonte canónica; validar funcionalmente apenas as lacunas aí marcadas (FACA, OX, OLBB, OW/OWLI, etc.).
+2. **Reconciliação bancária:** risco estático de `tr_babr_delete` e operações multi-linha BA; localizar criação/remoção aplicacional de BABR. Sem dados BA/BR/BABR na baseline consultada.
+3. **BIPRECAT:** localizar criação/actualização/conversão técnica; limpeza já documentada.
+4. **SX/SXX e inventário:** localizar quem mantém `SX.stock`, esclarecer SXX e o lançamento STIC/STIL; não generalizar a divergência entre fontes (PR #42).
+5. **Transferências de stock / CM2:** executar o guião SQL read-only quando houver acesso à base; fechar sinais e reversões.
+6. **BO / dossiers internos:** revalidar triggers BO e efeitos demonstráveis em BI/stock/tesouraria; não manter VO como tema autónomo.
+7. **Produção PHC Gestão:** fechar consumo de componentes e entrada de acabado sem extrapolar Manufactor.
 
 ## 6. Fontes de continuidade e proveniência
 
@@ -373,8 +374,8 @@ O script `docs/sources/triggers phc.sql` é uma fonte standard legível, não pr
 
 Esta secção prevalece sobre prioridades históricas contraditórias no restante documento:
 
-- FE e POS estão excluídos do âmbito activo. FE não deve constar como área a investigar nem como nó activo do grafo. O relatório histórico de tesouraria conserva a evidência recolhida, sem reabrir o tema.
-- As origens PR, VZ, OX, OLBB, OW/OWLI, GPC, FACA, FACC e FACD já têm análise estática disponível. Não as classificar simplesmente como «por estudar». VY é origem de OD; não foi encontrada criação directa de OL nos triggers VY.
+- FE e POS estão excluídos do âmbito activo. FE não deve constar como área a investigar nem como nó activo do grafo. O relatório histórico de tesouraria conserva a evidência recolhida, sem reabrir o tema. A aresta histórica OL→FE permanece apenas como efeito observado documentado, não como prioridade.
+- As origens PR, VZ, OX, OLBB, OW/OWLI, GPC, FACA, FACC e FACD têm análise estática consolidada na [matriz de origens OL](../knowledge/matriz-origens-ol-phc-gestao-2026-12-10.md). Não as classificar como «por estudar». VY é origem de OD; não foi encontrada criação directa de OL nos triggers VY.
 - BIPRECAT tem comportamento de limpeza demonstrado; criação e conversão técnica continuam por localizar.
 - A investigação de produção incide apenas no PHC Gestão. Manufactor não é dependência nem prioridade.
 - Usar BO/BO2/BI para dossiers internos; não manter VO como prioridade autónoma sem evidência específica.
