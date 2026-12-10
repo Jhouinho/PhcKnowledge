@@ -195,19 +195,16 @@ Produção:
 
 ### 3.5 SX / SXX — stock por grelha
 
-**Fonte canónica:** [investigação técnica SX/SXX](../audits/investigacao-tecnica-stock-grelhas-sx-sxx-2026-11-26.md).
+**Fonte canónica:** [investigação técnica SX/SXX](../audits/investigacao-tecnica-stock-grelhas-sx-sxx-2026-11-26.md) (§13 = CSDefault 2026-12-10).
 
-Confirmado:
-- `V_WS_STKARTIGOS_GRELHAS` consulta SX e apresenta saldo por artigo/armazém/cor/tamanho.
-- `V_WS_STKARTIGOS` consulta SA.
-- Triggers SL analisados actualizam ST/SA, mas não demonstram escrita em SX/SXX.
-- SGC/SGT alteram ou eliminam referências de cor/tamanho em SX, sem demonstrar cálculo de `SX.stock`.
-- STIC/STIL contêm dados de inventário físico; rotina de lançamento para SL e actualização de SX não localizada.
-- `usp_stinvclc` não foi demonstrada como responsável por SX/SXX.
-- SXX é descrita em Rel como stock global por armazém/cor/tamanho, mas o papel operacional permanece por provar.
-- `ST.textteis` é uma pista; influência operacional por demonstrar.
+Confirmado nesta continuidade:
+- Schema/PK SX `(ref,armazem,cor,tam)`; SXX PK `sxxstamp`; SXX sem `ststamp`/`lordem`.
+- REL: BI/FI/FN→SX (com `armazem=1` na expressão), SX→ST, SXX→ST.
+- Script versionado: SGC/SGT só mantêm dimensões/delete em SX; sem escrita de `SX.stock`; sem SXX.
+- CSDefault: 0 linhas SX/SXX; views Web de grelhas ausentes; `ST.textteis` inexistente; `usp_stinvclc` encriptada.
+- PR #42 (não integrada): outra fonte SQL teria `SX.stock` em `tr_sl_*`.
 
-**Pergunta central:** quem cria as combinações e mantém efectivamente `SX.stock`, e qual é o papel operacional de SXX?
+**Pergunta central:** quem cria as combinações e mantém `SX.stock` nesta linha de triggers, e qual o papel de SXX?
 
 ### 3.6 Inventário físico — STIC / STIL
 
@@ -288,9 +285,9 @@ O grafo não é ERD físico e não afirma FKs SQL. O facto de uma ligação esta
 3. Não assumir equivalência BI2.precatstamp / EBIPRECAT sem prova.
 
 ### Prioridade 4 — SX / SXX e inventário com grelhas
-1. Procurar rotinas SQL que escrevem em SX/SXX, não apenas triggers SL.
-2. Localizar lançamento STIC/STIL; esclarecer SXX e `ST.textteis`.
-3. Não generalizar a divergência entre fontes (PR #42).
+1. Schema e varredura SQL legível feitos (2026-12-10); não repetir na CSDefault vazia.
+2. Recuperar evidência isolada da PR #42 se for para confrontar `SX.stock` em `tr_sl_*`, sem merge automático.
+3. Localizar lançamento STIC/STIL; esclarecer SXX; `ST.textteis` não existe nesta baseline.
 
 ### Prioridade 5 — transferências de stock / CM2
 1. Guião executado em CSDefault202603 (2026-12-10): `trfa=1`, CM2 98=saída / 48=entrada. Ver [resultados SQL](../audits/resultados-sql-transferencias-cm2-biprecat-2026-12-10.md).
@@ -324,7 +321,7 @@ A investigação de OD/OL e da reconciliação bancária está integrada em [Inv
 
 O conhecimento de stock e as pendências SQL estão integrados em [Ponto de continuidade — investigação de stocks PHC Gestão](continuity-stock-phc-gestao-2026-11-27.md). O guião de leitura está em `docs/sql/pendentes-transferencias-stock-phc-gestao-2026-11-27.sql`; executar apenas quando houver acesso à base indicada e guardar os quatro conjuntos de resultados. Não repetir consultas já respondidas.
 
-**Próxima prioridade global:** matriz OL, CM2/transferência (config) e esquema BIPRECAT fechados nesta continuidade. A seguir: SX/SXX/inventário. FE/POS excluídos. BO/BO2/BI substitui VO.
+**Próxima prioridade global:** schema SX/SXX fechado; falta o mecanismo de `SX.stock`/SXX/inventário fora do SQL legível desta baseline (ou evidência isolada PR #42). FE/POS excluídos.
 
 **Este índice foi criado em 27-11-2026 e actualizado em 09-12-2026 para incorporar a continuação da investigação de FE. Os merges #31, #32, #38, #39 e #40 mantêm-se como histórico da consolidação. A integração documental não significa que os circuitos PHC estejam todos fechados ou validados em runtime.**
 

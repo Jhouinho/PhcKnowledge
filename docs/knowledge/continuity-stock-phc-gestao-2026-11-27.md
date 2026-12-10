@@ -45,7 +45,7 @@ Não repetir o guião nesta base salvo mudança de configuração.
 1. ~~Fechar pendências SQL de TS/TS2/CM2~~ — concluído em 2026-12-10.
 2. Sentido de `cmstocks`/`cm2stocks` fechado para o dossier 5 (98 saída / 48 entrada).
 3. Reconciliação `TS → BI → SL → SA/ST` e reversões: apenas em cópia descartável com dados; não nesta CSDefault vazia de BO/BI.
-4. Retomar `SAL` / `SX/SXX` / inventário com a evidência estática e, se necessário, consultas SQL específicas.
+4. Schema SX/SXX fechado em 2026-12-10 ([investigação SX/SXX §13](../audits/investigacao-tecnica-stock-grelhas-sx-sxx-2026-11-26.md)); falta mecanismo de `SX.stock` e lançamento de inventário.
 
 ## Regras de rigor
 

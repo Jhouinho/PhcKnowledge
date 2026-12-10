@@ -218,13 +218,11 @@ flowchart TB
 - O ciclo completo de produção — consumo de componentes e entrada de acabado — ainda não está demonstrado. A documentação Manufactor é contexto específico e não deve ser generalizada ao PHC Gestão/CS.
 
 #### SX/SXX e inventário físico
-- `V_WS_STKARTIGOS_GRELHAS` consulta SX e apresenta saldo por artigo/armazém/cor/tamanho.
-- `V_WS_STKARTIGOS` consulta SA.
-- Os triggers SL analisados actualizam ST/SA, mas não demonstram escrita em SX/SXX.
-- SGC/SGT alteram ou eliminam referências de cor/tamanho em SX; não demonstram cálculo de `SX.stock`.
-- STIC/STIL contêm dados do inventário físico; a rotina que transforma as contagens em movimentos SL e actualiza SX não foi localizada.
-- `usp_stinvclc` não foi demonstrada como responsável por SX/SXX.
-- SXX é descrita em Rel como stock global por armazém/cor/tamanho, mas o seu papel operacional não está provado.
+- Schema CSDefault: SX PK `(ref,armazem,cor,tam)`; SXX PK `sxxstamp`; SXX sem `ststamp`/`lordem`.
+- REL: BI/FI/FN→SX (expressão com `armazem=1`), SX→ST, SXX→ST.
+- Script versionado: SGC/SGT só dimensões/delete em SX; SL actualiza ST/SA sem `SX.stock`; SXX sem escritas.
+- Views Web de grelhas e `ST.textteis` ausentes nesta baseline; `usp_stinvclc` encriptada e sem SX no extracto legível.
+- Divergência PR #42: outra fonte teria manutenção de `SX.stock` em `tr_sl_*` — não generalizar.
 
 #### Tesouraria — FT, RE, RD, PD, PO, LM/LR, LO/LP, OD, OL, BA/BL e reconciliação
 - FT pode criar OL quando `TD.lancaol=1` e existem correspondências necessárias em TD, FT2, FT3 e OC.
@@ -350,7 +348,7 @@ Prioridades activas (10-12-2026). FE/POS estão excluídos.
 1. **Matriz de origens OL:** usar [matriz-origens-ol-phc-gestao-2026-12-10.md](../knowledge/matriz-origens-ol-phc-gestao-2026-12-10.md) como fonte canónica; validar funcionalmente apenas as lacunas aí marcadas (FACA, OX, OLBB, OW/OWLI, etc.).
 2. **Reconciliação bancária:** risco estático de `tr_babr_delete` e operações multi-linha BA; localizar criação/remoção aplicacional de BABR. Sem dados BA/BR/BABR na baseline consultada.
 3. **BIPRECAT:** escrita ausente no SQL versionado; com acesso à base, obter esquema + procedures/funções/views; sem SQL, não repetir a varredura de triggers.
-4. **SX/SXX e inventário:** localizar quem mantém `SX.stock`, esclarecer SXX e o lançamento STIC/STIL; não generalizar a divergência entre fontes (PR #42).
+4. **SX/SXX e inventário:** schema fechado; localizar escrita de `SX.stock` fora do SQL legível / evidência isolada PR #42; lançamento STIC/STIL.
 5. **Transferências de stock / CM2:** configuração dossier 5 fechada (`trfa=1`, 98 saída / 48 entrada); reversões só com dados reais.
 6. **BO / dossiers internos:** revalidar triggers BO e efeitos demonstráveis em BI/stock/tesouraria; não manter VO como tema autónomo.
 7. **Produção PHC Gestão:** fechar consumo de componentes e entrada de acabado sem extrapolar Manufactor.

@@ -62,8 +62,8 @@ Fonte canónica: docs/audits/investigacao-funcional-dossiers-internos-stock-cati
 | Transferências | ndos=5: stocks=1, cmstocks=98 (saída), cm2stocks=48 (entrada), trfa=1, producao=0, trocaequi=0; CM2 mudapcpond/mudapcult/entrada confirmados. | Reconciliação BI→SL→SA/ST e reversões em base com dados; não repetir guião nesta CSDefault. |
 | STIC/STIL | Inventários físicos e ligação dos movimentos SL ao cabeçalho STIC documentados. | Algoritmo de lançamento, casos sem movimentos e relação por linha; não assumir 1:1 STIL/SL. |
 | SAL | Estrutura de saldo detalhado por lote identificada. | Mecanismo que mantém os saldos por localizar. |
-| SX | Saldos por artigo/armazém/cor/tamanho identificados. | Mecanismo que actualiza SX.stock por localizar. |
-| SXX | Objecto e ligação declarada a ST identificados. | Papel operacional e relação com SX não demonstrados. |
+| SX | Schema/PK em CSDefault; REL BI/FI/FN/ST; triggers SGC/SGT só dimensões; 0 linhas. | Quem escreve `SX.stock` no SQL legível desta linha: não encontrado (divergência PR #42 não integrada). |
+| SXX | Schema quase gémeo de SX; PK só `sxxstamp`; REL a ST; 0 linhas. | Papel operacional e sincronização com SX não demonstrados. |
 | Produção PHC Gestão | Indicador BI.producao e contexto dos movimentos identificados. | Demonstrar circuito de consumo de componentes e entrada de produto acabado no PHC Gestão. Manufactor não é prova. |
 | OD/OL | Distinção OD/OL; matriz canónica de origens em matriz-origens-ol-phc-gestao-2026-12-10.md (inclui PR/OLBB). | Validar funcionalmente lacunas marcadas na matriz; não assumir conversão genérica OD→OL. |
 | BA/BL/BR/BX/BABR | Estrutura e ligações principais, reconciliação e riscos estáticos documentados. | Validação transaccional; tabelas BA/BR/BABR estavam vazias na baseline consultada; testar risco em tr_babr_delete e operações multi-linha. |
@@ -125,4 +125,4 @@ Começar por este documento e depois ler:
 7. docs/audits/investigacao-tecnica-stock-grelhas-sx-sxx-2026-11-26.md
 8. docs/audits/investigacao-ciclo-devolucao-titulos-2026-11-27.md
 
-**Não começar uma nova investigação de raiz.** Coerência, matriz OL, BIPRECAT (escrita ausente + esquema físico) e guião CM2/transferências estão feitos. Próxima lacuna preferida: SX/SXX/inventário (estático ou SQL pontual).
+**Não começar uma nova investigação de raiz.** Coerência, matriz OL, BIPRECAT, CM2/transferências e schema SX/SXX estão feitos. Lacuna restante forte: mecanismo de `SX.stock` / papel SXX / lançamento inventário — fora do SQL legível desta baseline ou via evidência isolada da PR #42.
