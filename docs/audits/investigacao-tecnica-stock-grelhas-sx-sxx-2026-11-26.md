@@ -1,7 +1,8 @@
 # Investigação técnica PHC — stock por grelha (SX/SXX)
 
 **Data:** 26-11-2026  
-**Estado:** investigação documental/estática; mecanismo de actualização de SX.stock ainda não identificado.  
+**Revisão:** 10-12-2026 (schema CSDefault202603 + varredura SQL legível)  
+**Estado:** schema físico fechado na baseline; mecanismo de actualização de `SX.stock` ainda não identificado no SQL legível.  
 **Âmbito:** relação entre movimentos de stock, grelhas, inventário físico e tabelas SX/SXX.  
 **Repositório:** `Jhouinho/PhcKnowledge`.
 
@@ -169,3 +170,79 @@ Está confirmado que `SX` fornece o saldo por artigo/armazém/cor/tamanho nas vi
 O mecanismo que mantém `SX.stock` permanece **não identificado**. A função de `SXX` permanece **parcialmente identificada**. `usp_stinvclc` não foi demonstrada como responsável por qualquer uma dessas actualizações.
 
 Esta investigação permanece aberta e não altera código nem contratos do PHC Knowledge.
+
+## 13. Continuação 2026-12-10 — schema CSDefault e escrita legível
+
+Base: `CSDefault202603`. Apenas metadados/contagens. Resultados locais em `docs/artifacts/sql-csdefault-2026-12-10/08-*` (pasta gitignored).
+
+### 13.1 Schema físico
+
+**SX — «Informação por cor e tamanho» (REL)**  
+- Colunas relevantes: `sxstamp`, `stock`, `ref`, `armazem`, `cor`, `tam`, `codigo`, preços/custos, `rescli`, `resfor`, `qttrec`, `rescat`, `ststamp`, `lordem`, auditoria.  
+- PK `pk_sx`: `(ref, armazem, cor, tam)`.  
+- UNIQUE `in_sx_stamp` em `sxstamp`.  
+- Índices compostos por ref/armazém/cor/tamanho e por `stock`.
+
+**SXX — «Stock por Armazém, Cor e Tamanho Global» (REL)**  
+- Quase o mesmo conjunto de colunas de saldo/compromisso que SX.  
+- **Não** tem `ststamp` nem `lordem` nesta instalação.  
+- PK `pk_sxx`: `(sxxstamp)` apenas.  
+- Índice `in_sxx_refarmazemcortam` em `(ref, armazem, cor, tam)` (não PK).
+
+Contagens na baseline: SX=0, SXX=0, SA=0, ST=0, STIC=0, STIL=0.
+
+### 13.2 REL na instalação
+
+| Origem → destino | Expressão |
+|---|---|
+| BI → SX | `sx.ref=bi.ref and sx.cor=bi.cor and sx.tam=bi.tam and sx.armazem=1` |
+| FI → SX | idem com `fi` |
+| FN → SX | idem com `fn` |
+| SX → ST | `sx.ref=st.ref` |
+| SXX → ST | `st.ref=sxx.ref` |
+
+As ligações BI/FI/FN→SX usam `armazem=1` fixo na expressão REL: é declaração de navegação, **não** prova de que o saldo de grelha viva só no armazém 1.
+
+### 13.3 Escrita no SQL legível
+
+No script versionado `docs/sources/triggers phc.sql`:
+- `tr_sgc_update` / `tr_sgt_update`: actualizam `SX.cor` / `SX.tam` (catálogo).  
+- `tr_sgc_delete` / `tr_sgt_delete`: `DELETE SX` pela dimensão removida.  
+- **Zero** `INSERT`/`UPDATE` de `SX.stock`; **zero** referências a `SXX`.  
+- `usp_stinvclc` existe no ficheiro/instalação; corpo instalado **encriptado**; no extracto legível do script **não** referencia SX/SXX/STIC/STIL.
+
+Na instalação:
+- `sys.sql_modules` legíveis: **0** hits a escritas SX/SXX.  
+- Triggers `tr_sl_*`, `tr_bi_*`, `tr_sgc_*`, `tr_sgt_*`, `tr_stic_delete`: definição não legível (`OBJECT_DEFINITION` NULL).  
+- Views `V_WS_STKARTIGOS*` / grelhas: **não presentes** nesta base (0 views com esses padrões).  
+- `ST.textteis`: coluna **inexistente** em `CSDefault202603` (`COL_LENGTH` = NULL). A pista anterior não se aplica a esta baseline.
+
+### 13.4 Divergência entre fontes — evidência isolada revalidada
+
+Documento dedicado: [evidencia-isolada-sx-stock-fontes-triggers-2026-12-10.md](evidencia-isolada-sx-stock-fontes-triggers-2026-12-10.md) (extrai e revalida a pista da PR #42 **sem** integrar a PR).
+
+| Fonte | Ficheiro | `SX.stock` nos `tr_sl_*` |
+|---|---|---|
+| A | `docs/sources/triggers phc.sql` | Não (só SGC/SGT em dimensões) |
+| B | `PhcKnowledgeScanner/triggers phc.sql` | Sim: cria combinação + actualiza `stock`; BI/BO2 mantêm `rescli`/`resfor`/`rescat`/`qttrec` |
+
+Na Fonte B, SX em transferências não filtra `trfa=0` (ST sim). SXX ausente em ambas. Causa da divergência: **desconhecida**.
+
+Guiões SQL trazidos da PR #42 (sem merge do restante):  
+[`inspeccao-schema-sx-sxx-phc-gestao-2026-11-27.sql`](../sql/inspeccao-schema-sx-sxx-phc-gestao-2026-11-27.sql),  
+[`perfil-funcional-sx-sxx-phc-gestao-2026-11-27.sql`](../sql/perfil-funcional-sx-sxx-phc-gestao-2026-11-27.sql).  
+O schema da inspecção já foi coberto na §13.1; o perfil em CSDefault (0 linhas) não acrescenta dados.
+
+### 13.5 Estado após esta passagem
+
+| Tema | Estado |
+|---|---|
+| Schema SX/SXX + PK/índices | Fechado na CSDefault202603 |
+| Quem mantém `SX.stock` | Fonte A: não; Fonte B: `tr_sl_*` (revalidado) |
+| Papel operacional SXX | Ainda não demonstrado |
+| Inventário → SX | Rotina STIC/STIL por localizar |
+| `ST.textteis` | Não existe nesta baseline |
+| Views Web de grelhas | Ausentes nesta baseline |
+| PR #42 | Não integrada; evidência isolada materializada |
+
+**Próximo passo útil:** numa instalação, identificar se os `tr_sl_*` activos seguem A ou B (versão/build + definição), sem expor cliente; ou observar escritas numa cópia com artigo de grelha.

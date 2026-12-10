@@ -118,8 +118,7 @@ flowchart TB
     BR["BR — movimentos importados do extrato"]
     BABR["BABR — associação de reconciliação"]
     ML["ML — movimentos contabilísticos"]
-    FE["FE — saldos diários de caixa"]
-
+  
     FT -->|"condicional: TD.lancaol + TD/FT2/FT3/OC"| OL
     FT2 -.->|"dados de pagamento / local / moeda"| OL
     RE -->|"process=1 e TSRE.movinc=0"| OL
@@ -157,38 +156,37 @@ flowchart TB
     BABR -.->|"marca BA.reco e BR.reco"| BA
     BABR -.->|"marca BA.reco e BR.reco"| BR
     BA -.->|"reco / extracto por bastamp"| ML
-    OL -->|"local = C"| FE
   end
-  subgraph OL_PENDING["Outras tabelas com efeitos em OL — por estudar"]
-    PR["PR — função por estudar"]
-    VZ["VZ — função por estudar"]
-    OX["OX — função por estudar"]
-    OLBB["OLBB — função por estudar"]
-    OW["OW — função por estudar"]
-    OWLI["OWLI — função por estudar"]
-    GPC["GPC — função por estudar"]
-    FACA["FACA — função por estudar"]
-    FACC["FACC — função por estudar"]
-    FACD["FACD — função por estudar"]
+  subgraph OL_OTHER["Outras origens directas de OL — análise estática disponível"]
+    PR["PR — pagamento; lol=1"]
+    VZ["VZ — comissões processadas"]
+    OX["OX — transferência tesouraria"]
+    OLBB["OLBB — transferência BB; origem BB"]
+    OW["OW — lançamento cabeçalho"]
+    OWLI["OWLI — lançamento por linhas"]
+    GPC["GPC — olbancos=1"]
+    FACA["FACA — valor não zero"]
+    FACC["FACC — comissão"]
+    FACD["FACD — custo"]
   end
-  PR -.->|"trigger scan: escreve em OL; semântica pendente"| OL
-  VZ -.->|"trigger scan: escreve em OL; semântica pendente"| OL
-  OX -.->|"trigger scan: escreve em OL; semântica pendente"| OL
-  OLBB -.->|"trigger scan: escreve em OL; semântica pendente"| OL
-  OW -.->|"trigger scan: escreve em OL; semântica pendente"| OL
-  OWLI -.->|"trigger scan: escreve em OL; semântica pendente"| OL
-  GPC -.->|"trigger scan: escreve em OL; semântica pendente"| OL
-  FACA -.->|"trigger scan: escreve em OL; semântica pendente"| OL
-  FACC -.->|"trigger scan: escreve em OL; semântica pendente"| OL
-  FACD -.->|"trigger scan: escreve em OL; semântica pendente"| OL
+  PR -.->|"estático: cria/actualiza/elimina OL; validação funcional pendente"| OL
+  VZ -.->|"estático: cria/actualiza/elimina OL se process=1"| OL
+  OX -.->|"estático: até dois OL de transferência"| OL
+  OLBB -.->|"estático: até dois OL; stamps olbbstamp e C+olbbstamp"| OL
+  OW -.->|"estático: condicional ollinhas/owliolcod e sem OZ/PO/RE"| OL
+  OWLI -.->|"estático: condicional modo linhas"| OL
+  GPC -.->|"estático: cria OL se olbancos=1"| OL
+  FACA -.->|"estático: INSERT se valor<>0; UPDATE sem reposição"| OL
+  FACC -.->|"estático: elimina e recria em UPDATE"| OL
+  FACD -.->|"estático: elimina e recria em UPDATE"| OL
 
 
   subgraph PRE["Pré-cativação e reservas"]
     BIPRECAT["BIPRECAT — pré-cativação"]
     MON["Monitor de Cativação"]
-    MON -.->|"consulta/operação documentada"| BIPRECAT
-    BIPRECAT -.->|"bostamp identificado; destino por confirmar"| BO
-    BIPRECAT -.->|"criação/conversão técnica por localizar"| BI
+    MON -.->|"documentado: cativação manual / Gravar"| BIPRECAT
+    BIPRECAT -.->|"limpeza: bistampfor / bistampcli → BI"| BI
+    BIPRECAT -.->|"escrita INSERT/UPDATE ausente no SQL versionado"| BI
     MON -.->|"conversão funcional pré-cativo → cativo"| SA
   end
 
@@ -197,8 +195,8 @@ flowchart TB
   classDef complete fill:#86EFAC,stroke:#15803D,color:#14532D,stroke-width:2px;
   classDef partial fill:#FDE68A,stroke:#B45309,color:#713F12,stroke-width:1.5px;
   classDef untouched fill:#FCA5A5,stroke:#B91C1C,color:#7F1D1D,stroke-width:1.5px;
-  class BO,BO2,BI,FT,FI,TD,FT2,TS,FN,CM1,CM2,SL,ST,SA,SV,SX,SXX,SGC,SGT,STIC,STIL,OC,OD,OL,CH,CHL,CC,FC,RE,TSRE,RD,TSRD,PD,PO,FO,LR,LM,LP,LO,VY,CHF,BA,BL,BX,BR,BABR,ML,FE,BIPRECAT partial;
-  class PR,VZ,OX,OLBB,OW,OWLI,GPC,FACA,FACC,FACD,SE,OFC,OCI,OMI,OCP,OPT untouched;
+  class BO,BO2,BI,FT,FI,TD,FT2,TS,FN,CM1,CM2,SL,ST,SA,SV,SX,SXX,SGC,SGT,STIC,STIL,OC,OD,OL,CH,CHL,CC,FC,RE,TSRE,RD,TSRD,PD,PO,FO,LR,LM,LP,LO,VY,CHF,BA,BL,BX,BR,BABR,ML,BIPRECAT,PR,VZ,OX,OLBB,OW,OWLI,GPC,FACA,FACC,FACD partial;
+  class SE,OFC,OCI,OMI,OCP,OPT untouched;
 ```
 
 ### 2.1 Leitura por domínio
@@ -220,13 +218,11 @@ flowchart TB
 - O ciclo completo de produção — consumo de componentes e entrada de acabado — ainda não está demonstrado. A documentação Manufactor é contexto específico e não deve ser generalizada ao PHC Gestão/CS.
 
 #### SX/SXX e inventário físico
-- `V_WS_STKARTIGOS_GRELHAS` consulta SX e apresenta saldo por artigo/armazém/cor/tamanho.
-- `V_WS_STKARTIGOS` consulta SA.
-- Os triggers SL analisados actualizam ST/SA, mas não demonstram escrita em SX/SXX.
-- SGC/SGT alteram ou eliminam referências de cor/tamanho em SX; não demonstram cálculo de `SX.stock`.
-- STIC/STIL contêm dados do inventário físico; a rotina que transforma as contagens em movimentos SL e actualiza SX não foi localizada.
-- `usp_stinvclc` não foi demonstrada como responsável por SX/SXX.
-- SXX é descrita em Rel como stock global por armazém/cor/tamanho, mas o seu papel operacional não está provado.
+- Schema CSDefault: SX PK `(ref,armazem,cor,tam)`; SXX PK `sxxstamp`; SXX sem `ststamp`/`lordem`.
+- REL: BI/FI/FN→SX (expressão com `armazem=1`), SX→ST, SXX→ST.
+- Script versionado: SGC/SGT só dimensões/delete em SX; SL actualiza ST/SA sem `SX.stock`; SXX sem escritas.
+- Views Web de grelhas e `ST.textteis` ausentes nesta baseline; `usp_stinvclc` encriptada e sem SX no extracto legível.
+- Divergência A/B revalidada: Fonte B mantém `SX.stock` em `tr_sl_*`; Fonte A não — ver evidência isolada 2026-12-10; não generalizar.
 
 #### Tesouraria — FT, RE, RD, PD, PO, LM/LR, LO/LP, OD, OL, BA/BL e reconciliação
 - FT pode criar OL quando `TD.lancaol=1` e existem correspondências necessárias em TD, FT2, FT3 e OC.
@@ -243,9 +239,9 @@ flowchart TB
 - BA também propaga `reco` e `extracto` para ML quando existe correspondência por `bastamp`.
 - FE é actualizado por OL com `local='C'`. O fecho diário é um controlo funcional/documentado da aplicação, não uma validação encontrada nos triggers OL.
 #### Pré-cativação
-- BIPRECAT e os campos `biprecatstamp` e `bostamp` foram identificados.
-- O processo funcional de pré-cativação está associado ao Monitor de Cativação, mas o ciclo técnico de criação, conversão e ligação a BI/SA ainda não está fechado.
-- Não converter as setas pendentes em relações estruturais.
+- BIPRECAT e os campos `biprecatstamp` e `bostamp` foram identificados; a limpeza usa `bistampfor`/`bistampcli`.
+- O processo funcional de pré-cativação está associado às opções de dossier e ao Monitor; a varredura de 2026-12-10 não encontrou INSERT/UPDATE no SQL versionado.
+- Não converter as setas pendentes em relações estruturais; REL `BIPRECAT.bistamp=bi.bistamp` permanece declaração, não FK.
 
 ## 3. Grafo estrutural — apenas predicados observados
 
@@ -324,7 +320,7 @@ flowchart LR
 | SL / ST / SA | Actualização de acumulados nos triggers SL | Chaves físicas completas de artigo/armazém neste grafo |
 | SX / SXX / SGC / SGT | Views e operações de manutenção de dimensões em SX | Junção SX/SXX, rotina de saldo e relação directa SL→SX |
 | STIC / STIL | Cabeçalho e linhas de inventário | Predicado estrutural STIC–STIL e ligação de cada STIL a SL |
-| BIPRECAT | Campos e processo de pré-cativação parcialmente identificados | Destino de `bostamp`, criação/conversão e relações físicas |
+| BIPRECAT | Limpezas `bistampfor`/`bistampcli` demonstradas; REL `bistamp` declarado | Esquema físico completo; criação/conversão; papel de EBIPRECAT |
 | SV / SE | Objectos identificados em stock/valorização/lotes | Relações completas com documentos, SL, STIC ou STIL |
 
 ## 4. O que falta para um ERD físico
@@ -347,14 +343,15 @@ Cada ligação futura deve ser classificada como:
 
 ## 5. Prioridades para continuar a investigação
 
-1. **Tesouraria — configuração e validação:** confirmar valores TSRE (`movinc`, `cmcc`, `cmccn`), TSRD (`regrd`) e descrições CM1 30/81; validar em ambiente descartável os circuitos RE/RD/PD/PO/LM/LO.
-2. **Reconciliação bancária:** confirmar estrutura, índices e cardinalidades de BA/BL/BR/BX/BABR; localizar no código aplicacional a criação/remoção das associações BABR.
-3. **Outras origens directas de OL:** aprofundar PR, VY/VZ, OX, OLBB, OW/OWLI, GPC e FACA/FACC/FACD. Distinguir criação, actualização e limpeza.
-4. **Fecho FE:** localizar a validação aplicacional que exige password em dias fechados e confirmar a configuração efectiva.
-5. **SX/SXX:** localizar quem cria e actualiza `SX.stock`, esclarecer SXX e o circuito do inventário com grelhas.
-6. **BO / dossiers internos:** cruzar Dic, Rel, triggers integrais e Enciclopédia; determinar apenas depois os efeitos em BI, stock e tesouraria.
-7. **Produção:** fechar o percurso real de consumo/entrada no PHC Gestão/CS, sem extrapolar Manufactor.
-8. **VO:** recuperar as evidências originais; não assumir equivalência com BI.
+Prioridades activas (10-12-2026). FE/POS estão excluídos.
+
+1. **Matriz de origens OL:** usar [matriz-origens-ol-phc-gestao-2026-12-10.md](../knowledge/matriz-origens-ol-phc-gestao-2026-12-10.md) como fonte canónica; validar funcionalmente apenas as lacunas aí marcadas (FACA, OX, OLBB, OW/OWLI, etc.).
+2. **Reconciliação bancária:** risco estático de `tr_babr_delete` e operações multi-linha BA; localizar criação/remoção aplicacional de BABR. Sem dados BA/BR/BABR na baseline consultada.
+3. **BIPRECAT:** escrita ausente no SQL versionado; com acesso à base, obter esquema + procedures/funções/views; sem SQL, não repetir a varredura de triggers.
+4. **SX/SXX e inventário:** schema fechado; localizar escrita de `SX.stock` fora do SQL legível / evidência isolada PR #42; lançamento STIC/STIL.
+5. **Transferências de stock / CM2:** configuração dossier 5 fechada (`trfa=1`, 98 saída / 48 entrada); reversões só com dados reais.
+6. **BO / dossiers internos:** revalidar triggers BO e efeitos demonstráveis em BI/stock/tesouraria; não manter VO como tema autónomo.
+7. **Produção PHC Gestão:** fechar consumo de componentes e entrada de acabado sem extrapolar Manufactor.
 
 ## 6. Fontes de continuidade e proveniência
 
@@ -369,3 +366,17 @@ Cada ligação futura deve ser classificada como:
 O script `docs/sources/triggers phc.sql` é uma fonte standard legível, não prova automática de que as definições instaladas em cada base sejam idênticas. A análise estática não equivale a execução em runtime. Os ZIP da Enciclopédia e das capturas não devem ser adicionados ao repositório.
 
 **Estado final desta revisão:** grafo funcional reorganizado por domínio e actualizado com RD/PD/PO, BA/BL/BR/BX/BABR e FE; grafo estrutural inclui predicados observados em código; OD→OL genérico removido; relações pendentes explicitamente isoladas; ERD físico completo continua dependente de recolha própria.
+
+
+## 7. Actualização de continuidade — 10-12-2026
+
+Esta secção prevalece sobre prioridades históricas contraditórias no restante documento:
+
+- FE e POS estão excluídos do âmbito activo. FE não deve constar como área a investigar nem como nó activo do grafo. O relatório histórico de tesouraria conserva a evidência recolhida, sem reabrir o tema. A aresta histórica OL→FE permanece apenas como efeito observado documentado, não como prioridade.
+- As origens PR, VZ, OX, OLBB, OW/OWLI, GPC, FACA, FACC e FACD têm análise estática consolidada na [matriz de origens OL](../knowledge/matriz-origens-ol-phc-gestao-2026-12-10.md). Não as classificar como «por estudar». VY é origem de OD; não foi encontrada criação directa de OL nos triggers VY.
+- BIPRECAT: limpeza e lados `bistampfor`/`bistampcli` demonstrados; INSERT/UPDATE ausentes no SQL versionado; criação/conversão técnica por localizar fora desse material.
+- A investigação de produção incide apenas no PHC Gestão. Manufactor não é dependência nem prioridade.
+- Usar BO/BO2/BI para dossiers internos; não manter VO como prioridade autónoma sem evidência específica.
+- A divergência SX A/B está em [evidencia-isolada-sx-stock-fontes-triggers-2026-12-10.md](evidencia-isolada-sx-stock-fontes-triggers-2026-12-10.md); PR #42 não integrada; não atribuir causa sem prova.
+
+Ver [Consolidação e ponto de retoma 10-12-2026](../knowledge/consolidacao-conhecimento-handoff-2026-12-10.md) para a matriz de conhecimento e a sequência de continuidade.

@@ -117,7 +117,7 @@ A ordem abaixo privilegia primeiro as lacunas que bloqueiam a compreensão funci
 
 | Prioridade | Questão | Evidência necessária | Resultado esperado |
 |---|---|---|---|
-| P1 | Como é criada/actualizada a associação BIPRECAT e como ocorre a conversão pré-cativo → cativo? | Esquema BIPRECAT; pesquisa read-only em procedures, funções, views e triggers; análise do mecanismo aplicacional/Monitor | Identificar a fonte de escrita e o ciclo técnico, ou documentar que reside no executável |
+| P1 | Como é criada/actualizada a associação BIPRECAT e como ocorre a conversão pré-cativo → cativo? | Esquema BIPRECAT; pesquisa read-only em procedures/funções/views na instalação (triggers versionados já esgotados: só limpezas); mecanismo aplicacional/Monitor | Identificar a fonte de escrita e o ciclo técnico, ou confirmar que reside no executável |
 | P1 | Qual é a lógica completa de lançamento de inventários? | Código disponível, configuração efectiva e testes controlados em base de testes | Explicar condições de geração, sinal, armazém, quantidades e ausência de SL |
 | P1 | Porque existem inventários lançados sem movimentos SL associados? | Análise por STIC/STIL, diferenças e movimentos; casos sem diferença e casos excepcionais | Classificar os casos sem assumir falha |
 | P2 | Qual é o circuito de valorização SV? | Esquema e dados SV, relações documentais, configuração e exemplos de movimentos | Distinguir valorização de regularização física |
