@@ -184,9 +184,9 @@ flowchart TB
   subgraph PRE["Pré-cativação e reservas"]
     BIPRECAT["BIPRECAT — pré-cativação"]
     MON["Monitor de Cativação"]
-    MON -.->|"consulta/operação documentada"| BIPRECAT
-    BIPRECAT -.->|"bostamp identificado; destino por confirmar"| BO
-    BIPRECAT -.->|"criação/conversão técnica por localizar"| BI
+    MON -.->|"documentado: cativação manual / Gravar"| BIPRECAT
+    BIPRECAT -.->|"limpeza: bistampfor / bistampcli → BI"| BI
+    BIPRECAT -.->|"escrita INSERT/UPDATE ausente no SQL versionado"| BI
     MON -.->|"conversão funcional pré-cativo → cativo"| SA
   end
 
@@ -241,9 +241,9 @@ flowchart TB
 - BA também propaga `reco` e `extracto` para ML quando existe correspondência por `bastamp`.
 - FE é actualizado por OL com `local='C'`. O fecho diário é um controlo funcional/documentado da aplicação, não uma validação encontrada nos triggers OL.
 #### Pré-cativação
-- BIPRECAT e os campos `biprecatstamp` e `bostamp` foram identificados.
-- O processo funcional de pré-cativação está associado ao Monitor de Cativação, mas o ciclo técnico de criação, conversão e ligação a BI/SA ainda não está fechado.
-- Não converter as setas pendentes em relações estruturais.
+- BIPRECAT e os campos `biprecatstamp` e `bostamp` foram identificados; a limpeza usa `bistampfor`/`bistampcli`.
+- O processo funcional de pré-cativação está associado às opções de dossier e ao Monitor; a varredura de 2026-12-10 não encontrou INSERT/UPDATE no SQL versionado.
+- Não converter as setas pendentes em relações estruturais; REL `BIPRECAT.bistamp=bi.bistamp` permanece declaração, não FK.
 
 ## 3. Grafo estrutural — apenas predicados observados
 
@@ -322,7 +322,7 @@ flowchart LR
 | SL / ST / SA | Actualização de acumulados nos triggers SL | Chaves físicas completas de artigo/armazém neste grafo |
 | SX / SXX / SGC / SGT | Views e operações de manutenção de dimensões em SX | Junção SX/SXX, rotina de saldo e relação directa SL→SX |
 | STIC / STIL | Cabeçalho e linhas de inventário | Predicado estrutural STIC–STIL e ligação de cada STIL a SL |
-| BIPRECAT | Campos e processo de pré-cativação parcialmente identificados | Destino de `bostamp`, criação/conversão e relações físicas |
+| BIPRECAT | Limpezas `bistampfor`/`bistampcli` demonstradas; REL `bistamp` declarado | Esquema físico completo; criação/conversão; papel de EBIPRECAT |
 | SV / SE | Objectos identificados em stock/valorização/lotes | Relações completas com documentos, SL, STIC ou STIL |
 
 ## 4. O que falta para um ERD físico
@@ -349,7 +349,7 @@ Prioridades activas (10-12-2026). FE/POS estão excluídos.
 
 1. **Matriz de origens OL:** usar [matriz-origens-ol-phc-gestao-2026-12-10.md](../knowledge/matriz-origens-ol-phc-gestao-2026-12-10.md) como fonte canónica; validar funcionalmente apenas as lacunas aí marcadas (FACA, OX, OLBB, OW/OWLI, etc.).
 2. **Reconciliação bancária:** risco estático de `tr_babr_delete` e operações multi-linha BA; localizar criação/remoção aplicacional de BABR. Sem dados BA/BR/BABR na baseline consultada.
-3. **BIPRECAT:** localizar criação/actualização/conversão técnica; limpeza já documentada.
+3. **BIPRECAT:** escrita ausente no SQL versionado; com acesso à base, obter esquema + procedures/funções/views; sem SQL, não repetir a varredura de triggers.
 4. **SX/SXX e inventário:** localizar quem mantém `SX.stock`, esclarecer SXX e o lançamento STIC/STIL; não generalizar a divergência entre fontes (PR #42).
 5. **Transferências de stock / CM2:** executar o guião SQL read-only quando houver acesso à base; fechar sinais e reversões.
 6. **BO / dossiers internos:** revalidar triggers BO e efeitos demonstráveis em BI/stock/tesouraria; não manter VO como tema autónomo.
@@ -376,7 +376,7 @@ Esta secção prevalece sobre prioridades históricas contraditórias no restant
 
 - FE e POS estão excluídos do âmbito activo. FE não deve constar como área a investigar nem como nó activo do grafo. O relatório histórico de tesouraria conserva a evidência recolhida, sem reabrir o tema. A aresta histórica OL→FE permanece apenas como efeito observado documentado, não como prioridade.
 - As origens PR, VZ, OX, OLBB, OW/OWLI, GPC, FACA, FACC e FACD têm análise estática consolidada na [matriz de origens OL](../knowledge/matriz-origens-ol-phc-gestao-2026-12-10.md). Não as classificar como «por estudar». VY é origem de OD; não foi encontrada criação directa de OL nos triggers VY.
-- BIPRECAT tem comportamento de limpeza demonstrado; criação e conversão técnica continuam por localizar.
+- BIPRECAT: limpeza e lados `bistampfor`/`bistampcli` demonstrados; INSERT/UPDATE ausentes no SQL versionado; criação/conversão técnica por localizar fora desse material.
 - A investigação de produção incide apenas no PHC Gestão. Manufactor não é dependência nem prioridade.
 - Usar BO/BO2/BI para dossiers internos; não manter VO como prioridade autónoma sem evidência específica.
 - A divergência SX entre baseline e exportação independente está documentada na PR #42: não generalizar nenhuma das fontes nem atribuir causa sem prova.

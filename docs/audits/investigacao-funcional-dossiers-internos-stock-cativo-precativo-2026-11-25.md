@@ -329,11 +329,48 @@ No script analisado não foi encontrado `INSERT INTO BIPRECAT` nem `UPDATE BIPRE
 
 **Conclusão:** o script fornecido mostra que BIPRECAT participa no circuito e que as associações são limpas em determinados percursos. Não revela o mecanismo que cria ou actualiza essas associações.
 
+#### 9.2.1 Continuação 2026-12-10 — varredura alargada da escrita
+
+Âmbito da procura (read-only, sem nova investigação de raiz):
+- `docs/sources/triggers phc.sql` e a cópia em `PhcKnowledgeScanner/triggers phc.sql`;
+- restantes `.sql`/artefactos textuais do repositório PhcKnowledge;
+- REL oficial (`dbo.rel`) no pack offline;
+- Enciclopédia: funcionamento do stock cativo/pré-cativo e Monitor de Cativação.
+
+**Resultado negativo de escrita SQL versionada**
+- Zero `INSERT INTO BIPRECAT` / `UPDATE BIPRECAT`.
+- Zero `INSERT`/`UPDATE`/`DELETE` de `EBIPRECAT`.
+- Zero `CREATE PROCEDURE`/`FUNCTION`/`VIEW` no script de triggers com esses nomes.
+- A ausência no script **não prova** ausência no PHC; o caminho de escrita pode residir no executável/aplicação Desktop, em objectos programáveis não versionados aqui, ou noutro componente.
+
+**Limpezas observadas (predicados)**
+
+| Trigger | Situação | Lado limpo | Predicado / condições |
+|---|---|---|---|
+| `tr_bi_delete` | Eliminação de linha BI (`emconf=0`, dossier não anulado) | Fornecedor | `BIPRECAT.bistampfor = BI.bistamp` quando `resfor=1` e `TS2.precativo=1` |
+| `tr_bi_delete` | Idem | Cliente | `BIPRECAT.bistampcli = BI.bistamp` quando `rescli=1` e `TS.cativo=1` |
+| `tr_bi_update` | Transição para conferência (`emconf` 0→1), no mesmo bloco de limpeza de OFC/OCI/… | Mesmos lados | Mesmos predicados `bistampfor` / `bistampcli` |
+| `tr_bo2_update` | Anulação lógica `anulado` 0→1 | Mesmos lados | Limpa por linhas BI do dossier anulado, com as mesmas flags TS/TS2 |
+
+Interpretação permitida pelos predicados: a associação pré-cativa tem **dois lados de linha BI** (`bistampfor` / `bistampcli`), alinhados com encomenda a fornecedor vs encomenda de cliente. Isto é coerente com a Enciclopédia; não demonstra quem cria o registo.
+
+**REL declarado (não é FK SQL)**  
+Expressão oficial: `BIPRECAT.bistamp = bi.bistamp`, com display «Linhas de Pré-Cativos de Dossiers Internos». O código de limpeza usa `bistampfor` e `bistampcli`. Não fundir automaticamente `bistamp` REL com esses dois campos sem catálogo físico completo.
+
+**Criação/conversão — só documentação funcional**
+- Criação associativa: opções de linha «Pré-Cativar…» nos dossiers configurados para cativar / pré-cativar.
+- Conversão pré-cativo → cativo: automática se o parâmetro *A cativação de stocks, resultado de pré-cativação é automática* estiver activo; caso contrário via **Monitor de Cativação** (Gravar marca `Cativo` e pode criar linhas remanescentes ainda ligadas à pré-cativação).
+- O Monitor lista linhas elegíveis a cativar; não descreve SQL de escrita em BIPRECAT.
+
+**Estado após esta passagem:** limpeza e dualidade `bistampfor`/`bistampcli` reforçadas; escrita e conversão técnica **continuam por localizar fora do script de triggers versionado**.
+
 ### 9.3 BI2.precatstamp e EBIPRECAT
 
 O inventário disponível também menciona `BI2.precatstamp` e a tabela `EBIPRECAT` (com os campos identificados `ebiprecatstamp`, `ebostamp` e `bostamp`).
 
 Não existe evidência suficiente nesta passagem para associar esses elementos ao mecanismo de stock cativo/pré-cativo em análise. A sua função permanece por apurar; não devem ser incorporados no modelo funcional como se a ligação estivesse demonstrada.
+
+A varredura de 2026-12-10 também não encontrou escritas SQL a `EBIPRECAT` no material versionado; isso reforça o estado «por apurar», sem provar irrelevância.
 
 ### 9.4 Quantidade em recepção
 
@@ -374,8 +411,8 @@ Foi encontrado um painel logístico personalizado que calcula disponibilidade at
 5. A Enciclopédia documenta opções de cópia que podem actualizar Qtt2 da origem, passar saldos e preservar associações entre dossiers.
 6. O stock cativo é uma reserva de stock existente associada a um dossier/cliente; o stock pré-cativo associa encomendas de cliente a quantidades ainda encomendadas a fornecedor.
 7. A conversão de pré-cativo em cativo é descrita funcionalmente pela Enciclopédia e pode ser automática ou manual via Monitor, conforme o parâmetro.
-8. O script SQL fornecido não contém o mecanismo de criação/actualização das associações BIPRECAT nem a conversão pré-cativo → cativo.
-9. As referências BIPRECAT encontradas no script são operações de limpeza; não bastam para reconstruir o ciclo completo.
+8. O script SQL versionado não contém o mecanismo de criação/actualização das associações BIPRECAT nem a conversão pré-cativo → cativo (confirmado na varredura alargada de 2026-12-10).
+9. As referências BIPRECAT no script são limpezas por `bistampfor`/`bistampcli` em delete de BI, passagem a conferência e anulação BO2; não bastam para reconstruir o ciclo completo.
 10. A CSDefault202603 não tinha documentos BO/BI, pelo que não houve validação transaccional real nesta base.
 
 ## 12. Lacunas e trabalho seguinte
@@ -412,6 +449,6 @@ Não alterar agora o Scanner para este efeito. Primeiro é necessário confirmar
 
 **Consolidado nesta passagem:** estrutura funcional BO/BO2/BI/SL, principais efeitos dos triggers disponíveis, opções documentadas de cópia de dossiers, funcionamento funcional do stock cativo/pré-cativo e limites do código SQL analisado.
 
-**Em aberto:** esquema completo e mecanismo de escrita de BIPRECAT; conversão técnica de pré-cativo em cativo; código do Monitor/recepção; comparação com triggers instalados e validação transaccional numa base de testes.
+**Em aberto:** esquema físico completo de BIPRECAT (incluindo relação entre `bistamp`, `bistampfor`, `bistampcli`); mecanismo de escrita e conversão técnica (provável fora dos triggers versionados); código do Monitor/recepção; inventário read-only de procedures/funções/views na instalação; validação transaccional.
 
 A investigação não está fechada tecnicamente. O presente documento fecha apenas a consolidação do conhecimento que já tem suporte nas fontes consultadas.

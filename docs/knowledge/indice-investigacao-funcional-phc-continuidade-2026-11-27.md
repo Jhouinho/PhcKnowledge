@@ -218,10 +218,10 @@ Confirmado:
 
 ### 3.7 Pré-cativação — BIPRECAT
 
-- BIPRECAT e os campos `biprecatstamp` e `bostamp` foram identificados.
-- O Monitor de Cativação constitui o processo funcional de referência.
-- A criação, associação e conversão técnica para BI/SA continuam por localizar.
-- Não confundir pré-cativo, cativo/reserva e saída física.
+- BIPRECAT e os campos `biprecatstamp` e `bostamp` foram identificados; limpeza usa `bistampfor`/`bistampcli`.
+- O Monitor de Cativação constitui o processo funcional de referência para cativação manual.
+- Varredura 2026-12-10: zero INSERT/UPDATE no SQL versionado; criação/conversão técnica por localizar fora dos triggers.
+- Não confundir pré-cativo, cativo/reserva e saída física. Detalhe em [dossiers/stock cativo §9.2](../audits/investigacao-funcional-dossiers-internos-stock-cativo-precativo-2026-11-25.md).
 
 ### 3.8 Devolução de títulos de clientes — CH / CHL / OY / OX / OL / CC
 
@@ -283,8 +283,8 @@ O grafo não é ERD físico e não afirma FKs SQL. O facto de uma ligação esta
 3. Auditar operações multi-linha BA em ambiente descartável; BA/BR/BABR estavam vazias na baseline.
 
 ### Prioridade 3 — BIPRECAT (criação/conversão técnica)
-1. Limpeza já documentada; não repetir essa leitura.
-2. Localizar INSERT/UPDATE e a interacção do Monitor de Cativação.
+1. Limpeza e predicados `bistampfor`/`bistampcli` documentados; varredura SQL versionada da escrita esgotada — não repetir.
+2. Com acesso SQL: esquema físico BIPRECAT + pesquisa de procedures/funções/views; sem SQL, avançar outra lacuna.
 3. Não assumir equivalência BI2.precatstamp / EBIPRECAT sem prova.
 
 ### Prioridade 4 — SX / SXX e inventário com grelhas
@@ -324,11 +324,11 @@ A investigação de OD/OL e da reconciliação bancária está integrada em [Inv
 
 O conhecimento de stock e as pendências SQL estão integrados em [Ponto de continuidade — investigação de stocks PHC Gestão](continuity-stock-phc-gestao-2026-11-27.md). O guião de leitura está em `docs/sql/pendentes-transferencias-stock-phc-gestao-2026-11-27.sql`; executar apenas quando houver acesso à base indicada e guardar os quatro conjuntos de resultados. Não repetir consultas já respondidas.
 
-**Próxima prioridade global:** a matriz estática de origens OL está em [matriz-origens-ol-phc-gestao-2026-12-10.md](matriz-origens-ol-phc-gestao-2026-12-10.md). A seguir: validar só as lacunas marcadas nessa matriz; aprofundar BIPRECAT na criação/conversão técnica; retomar SX/SXX, inventário físico, CM2/transferências (com SQL) e produção PHC Gestão. FE/POS excluídos. BO/BO2/BI substitui VO.
+**Próxima prioridade global:** matriz OL feita; BIPRECAT escrita ausente no SQL versionado. A seguir sem SQL: SX/SXX/inventário ou lacunas funcionais OL. Com SQL: esquema BIPRECAT + objectos programáveis, ou guião CM2. FE/POS excluídos. BO/BO2/BI substitui VO.
 
 **Este índice foi criado em 27-11-2026 e actualizado em 09-12-2026 para incorporar a continuação da investigação de FE. Os merges #31, #32, #38, #39 e #40 mantêm-se como histórico da consolidação. A integração documental não significa que os circuitos PHC estejam todos fechados ou validados em runtime.**
 
 
 ## Actualização de continuidade — 10-12-2026
 
-A leitura activa deste índice é complementada e, em caso de contradição de prioridades, subordinada ao documento [Consolidação e ponto de retoma 10-12-2026](consolidacao-conhecimento-handoff-2026-12-10.md). FE/POS estão excluídos; Manufactor não é prioridade; dossiers internos são BO/BO2/BI; a matriz canónica de origens OL está em [matriz-origens-ol-phc-gestao-2026-12-10.md](matriz-origens-ol-phc-gestao-2026-12-10.md); a lacuna técnica de BIPRECAT permanece aberta. O relatório OD/OL/FE conserva o histórico FE, mas não reabre a investigação.
+A leitura activa deste índice é complementada e, em caso de contradição de prioridades, subordinada ao documento [Consolidação e ponto de retoma 10-12-2026](consolidacao-conhecimento-handoff-2026-12-10.md). FE/POS estão excluídos; Manufactor não é prioridade; dossiers internos são BO/BO2/BI; a matriz canónica de origens OL está em [matriz-origens-ol-phc-gestao-2026-12-10.md](matriz-origens-ol-phc-gestao-2026-12-10.md); BIPRECAT mantém lacuna de escrita/conversão fora do SQL versionado. O relatório OD/OL/FE conserva o histórico FE, mas não reabre a investigação.

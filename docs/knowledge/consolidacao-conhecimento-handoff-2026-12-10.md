@@ -40,16 +40,17 @@ O inventário não é necessariamente exaustivo de todas as origens presentes no
 - Conversão em cativo pode ser automática ou manual conforme configuração.
 - O Monitor de Cativação é o processo funcional documentado.
 
-**Evidência SQL observada:**
-- BIPRECAT é eliminada em diferentes situações relacionadas com remoção de BI, passagem de linha a conferência e anulação lógica do dossier em BO2.
-- bistampfor e bistampcli representam os lados fornecedor/cliente nas associações observadas.
+**Evidência SQL observada (actualizada 2026-12-10):**
+- BIPRECAT é eliminada em `tr_bi_delete`, `tr_bi_update` (passagem a conferência) e `tr_bo2_update` (anulação lógica).
+- Limpeza por lado: `bistampfor` com `resfor=1` e `TS2.precativo=1`; `bistampcli` com `rescli=1` e `TS.cativo=1`.
+- Varredura alargada do SQL versionado no repositório: zero INSERT/UPDATE de BIPRECAT; zero escritas a EBIPRECAT.
+- REL declara `BIPRECAT.bistamp=bi.bistamp`; não fundir com `bistampfor`/`bistampcli` sem catálogo físico.
 
 **Lacuna técnica real:**
-- No script analisado não foi encontrado INSERT nem UPDATE de BIPRECAT.
-- Continuam por localizar criação, actualização e conversão técnica, bem como a interacção do Monitor com BIPRECAT.
+- Criação, actualização e conversão técnica continuam por localizar — provavelmente fora dos triggers versionados (aplicação/Monitor ou objectos SQL não capturados).
 - Não assumir que BI2.precatstamp e EBIPRECAT pertencem ao mesmo circuito sem prova.
 
-O relatório de dossiers já contém esta informação; não criar relatório paralelo nem repetir a leitura desde o início.
+Fonte canónica: docs/audits/investigacao-funcional-dossiers-internos-stock-cativo-precativo-2026-11-25.md §9.2. Não criar relatório paralelo.
 
 ## 4. Matriz de conhecimento por domínio
 
@@ -67,7 +68,7 @@ O relatório de dossiers já contém esta informação; não criar relatório pa
 | OD/OL | Distinção OD/OL; matriz canónica de origens em matriz-origens-ol-phc-gestao-2026-12-10.md (inclui PR/OLBB). | Validar funcionalmente lacunas marcadas na matriz; não assumir conversão genérica OD→OL. |
 | BA/BL/BR/BX/BABR | Estrutura e ligações principais, reconciliação e riscos estáticos documentados. | Validação transaccional; tabelas BA/BR/BABR estavam vazias na baseline consultada; testar risco em tr_babr_delete e operações multi-linha. |
 | CH/CHL/OY/OX/OL/CC | Dois cenários reais de devolução em cópia de testes; inversão de transferência em OL observada. | Origem de CHL.contado e efeitos compensatórios em CC/RE por esclarecer; não generalizar os dois cenários. |
-| BIPRECAT | Funcionamento funcional e operações de limpeza documentados. | Criação, actualização e conversão técnica por localizar. |
+| BIPRECAT | Funcional + limpezas com predicados `bistampfor`/`bistampcli`; escrita ausente no SQL versionado. | Criação/conversão técnica fora dos triggers; esquema físico completo; papel de EBIPRECAT/BI2.precatstamp. |
 
 ### 4.1 SX/SXX — divergência entre fontes
 
@@ -93,7 +94,7 @@ Conclusão: não afirmar genericamente que os triggers não mantêm SX. Há impl
 ### Sem computador / sem acesso SQL
 - A matriz estática de origens OL está materializada em matriz-origens-ol-phc-gestao-2026-12-10.md; não repetir a varredura PR/OLBB/VZ/OX/OW/GPC/FACA.
 - Validar apenas as lacunas funcionais marcadas na matriz (FACA, OX/OLBB, OW/OWLI) ou cruzar Enciclopédia para essas origens.
-- Próxima lacuna técnica de maior valor após OL: localizar INSERT/UPDATE de BIPRECAT no script, sem criar relatório paralelo.
+- BIPRECAT: a varredura SQL versionada da escrita está esgotada (só limpezas). Sem SQL de instalação, a próxima via é SX/SXX/inventário ou lacunas funcionais OL; com SQL, pedir esquema BIPRECAT + pesquisa de procedures/funções/views.
 - Confrontar os relatórios específicos de SAL, SX/SXX, inventários, produção e devolução de títulos com o índice/grafo.
 - Preparar a revisão isolada de D-024/D-025; não integrar a PR #30 inteira.
 
@@ -124,4 +125,4 @@ Começar por este documento e depois ler:
 7. docs/audits/investigacao-tecnica-stock-grelhas-sx-sxx-2026-11-26.md
 8. docs/audits/investigacao-ciclo-devolucao-titulos-2026-11-27.md
 
-**Não começar uma nova investigação de raiz.** A coerência documental e a matriz OL estática estão feitas nesta continuidade. Escolher a seguir uma única lacuna: BIPRECAT (criação técnica), lacunas funcionais da matriz OL, ou SX/SXX/inventário/produção com a evidência já preservada.
+**Não começar uma nova investigação de raiz.** Coerência documental, matriz OL e varredura BIPRECAT (escrita ausente no SQL versionado) estão feitas. Escolher a seguir uma única lacuna: SX/SXX/inventário, lacunas funcionais da matriz OL, ou — com acesso SQL — esquema BIPRECAT + objectos programáveis / guião CM2.
