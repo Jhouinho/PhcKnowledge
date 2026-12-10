@@ -1,0 +1,124 @@
+# PHC Knowledge — consolidação e ponto de retoma
+
+**Data:** 2026-12-10  
+**Repositório:** Jhouinho/PhcKnowledge  
+**Objectivo:** preservar o conhecimento adquirido, corrigir o ponto de situação e permitir retomar o trabalho num chat novo sem repetir investigações.
+
+## 1. Decisões de âmbito que prevalecem
+
+- **FE e POS estão excluídos do âmbito activo.** Não continuar a investigação funcional/técnica de FE, fecho/reabertura de caixa ou funcionalidades POS. O relatório histórico docs/research/od-ol-tesouraria-ba-fe.md é preservado como registo do trabalho anterior; a sua existência não reabre o tema.
+- **PHC Manufactor não é dependência nem prioridade.** A investigação de produção deve incidir exclusivamente no PHC Gestão.
+- Para dossiers internos, usar BO/BO2/BI. Não manter VO como prioridade autónoma sem evidência específica que demonstre essa entidade e investigação independente.
+- Não criar branches por tema. Esta consolidação usa uma única branch e uma única PR; a main só muda após revisão/integração.
+- Não repetir consultas já respondidas. Pedir SQL apenas para dúvidas concretas que dependam de configuração, dados ou comportamento de uma instalação.
+
+## 2. Origens de OL — conhecimento já disponível
+
+O relatório docs/research/od-ol-tesouraria-ba-fe.md contém um inventário mais completo do que o grafo e o índice anteriores:
+
+| Origem | Evidência encontrada | Estado |
+|---|---|---|
+| PR | tr_pr_insert cria OL; UPDATE cria/actualiza/elimina conforme PR.lol; DELETE elimina o movimento associado. | Estudado tecnicamente; faltava integrar na navegação. |
+| VY | Triggers criam/actualizam OD; não foi encontrada criação directa de OL nos triggers VY. | Origem de previsão OD, não origem directa OL. |
+| VZ | Cria OL quando process=1; UPDATE pode criar/actualizar/eliminar conforme estado. | Estudado tecnicamente. |
+| OX | Dois movimentos potenciais de transferência, um por cada lado; UPDATE/DELETE pelos stamps correspondentes. | Estudado tecnicamente; validar funcionalmente os dois lados/configurações. |
+| OLBB | Criação, actualização e eliminação de movimentos OL de transferência. | Estudado tecnicamente; semântica funcional e condições por validar. |
+| OW/OWLI | Lançamento no cabeçalho ou nas linhas, condicionado por ollinhas, owliolcod e ligações a OZ/PO/RE. | Estudado tecnicamente; validar modos funcionais. |
+| GPC | Cria OL quando olbancos=1; sincroniza activação, valores e eliminação. | Estudado tecnicamente. |
+| FACA | Cria OL quando há valor; UPDATE observado actualiza movimento existente, sem INSERT de reposição. | Parcial; validar transição de zero para valor. |
+| FACC | Cria OL quando existem valores de comissão; UPDATE elimina e recria. | Estudado tecnicamente. |
+| FACD | Cria OL quando existem valores de custo; UPDATE elimina e recria. | Estudado tecnicamente. |
+
+O inventário não é necessariamente exaustivo de todas as origens presentes no script. Outras origens identificadas noutros pontos (RD, PD, PO, RE, CHF, VR, TB, LO/LM e outras) não devem ser re-investigadas sem pergunta concreta. Distinguir sempre origem directa de OL de origem de previsão OD.
+
+## 3. BIPRECAT — separar conhecimento funcional e mecanismo técnico
+
+**Conhecimento funcional documentado:**
+- Cativo reserva stock existente para uma encomenda de cliente.
+- Pré-cativo associa encomenda de cliente a quantidades ainda encomendadas a fornecedor.
+- Conversão em cativo pode ser automática ou manual conforme configuração.
+- O Monitor de Cativação é o processo funcional documentado.
+
+**Evidência SQL observada:**
+- BIPRECAT é eliminada em diferentes situações relacionadas com remoção de BI, passagem de linha a conferência e anulação lógica do dossier em BO2.
+- bistampfor e bistampcli representam os lados fornecedor/cliente nas associações observadas.
+
+**Lacuna técnica real:**
+- No script analisado não foi encontrado INSERT nem UPDATE de BIPRECAT.
+- Continuam por localizar criação, actualização e conversão técnica, bem como a interacção do Monitor com BIPRECAT.
+- Não assumir que BI2.precatstamp e EBIPRECAT pertencem ao mesmo circuito sem prova.
+
+O relatório de dossiers já contém esta informação; não criar relatório paralelo nem repetir a leitura desde o início.
+
+## 4. Matriz de conhecimento por domínio
+
+| Domínio | O que já está documentado | Lacuna que permanece |
+|---|---|---|
+| FT/FI/TD | Estrutura, configuração e condições dos triggers analisadas. | Ramos condicionais e validação em instalações concretas. |
+| BO/BO2/BI | Dossiers, cópia, satisfação de linhas, obistamp, qtt2, reservas e anulação lógica documentados. | Fechar ramos condicionais e validar configurações/cenários reais. |
+| BI/SL/ST/SA | Origens condicionais de movimentos e efeitos nos acumulados identificados. | Confirmar circuitos e reversões em ambiente controlado. |
+| Transferências | Dois movimentos SL possíveis; configuração observada para TS.ndos=5: TS.stocks=1, cmstocks=98, cm2stocks=48; ligação TS/TS2 identificada. | Interpretar CM2, sinais e reversões com os resultados do guião SQL já versionado. |
+| STIC/STIL | Inventários físicos e ligação dos movimentos SL ao cabeçalho STIC documentados. | Algoritmo de lançamento, casos sem movimentos e relação por linha; não assumir 1:1 STIL/SL. |
+| SAL | Estrutura de saldo detalhado por lote identificada. | Mecanismo que mantém os saldos por localizar. |
+| SX | Saldos por artigo/armazém/cor/tamanho identificados. | Mecanismo que actualiza SX.stock por localizar. |
+| SXX | Objecto e ligação declarada a ST identificados. | Papel operacional e relação com SX não demonstrados. |
+| Produção PHC Gestão | Indicador BI.producao e contexto dos movimentos identificados. | Demonstrar circuito de consumo de componentes e entrada de produto acabado no PHC Gestão. Manufactor não é prova. |
+| OD/OL | Distinção entre previsões OD e movimentos efectivos OL; várias origens e condições documentadas. | Validar funcionalmente origens condicionais ainda abertas; não assumir conversão genérica OD→OL. |
+| BA/BL/BR/BX/BABR | Estrutura e ligações principais, reconciliação e riscos estáticos documentados. | Validação transaccional; tabelas BA/BR/BABR estavam vazias na baseline consultada; testar risco em tr_babr_delete e operações multi-linha. |
+| CH/CHL/OY/OX/OL/CC | Dois cenários reais de devolução em cópia de testes; inversão de transferência em OL observada. | Origem de CHL.contado e efeitos compensatórios em CC/RE por esclarecer; não generalizar os dois cenários. |
+| BIPRECAT | Funcionamento funcional e operações de limpeza documentados. | Criação, actualização e conversão técnica por localizar. |
+
+### 4.1 SX/SXX — divergência entre fontes
+
+A PR #42 compara duas exportações:
+- Baseline CSDefault202603: os triggers SL analisados não escrevem em SX/SXX.
+- Fonte independente: tr_sl_insert/update/delete mantêm SX.stock; triggers BI/BO2 também mantêm compromissos SX (rescli, resfor, rescat, qttrec).
+
+Conclusão: não afirmar genericamente que os triggers não mantêm SX. Há implementações divergentes entre fontes; a causa não está demonstrada. Não atribuir a diferença a versão, módulo ou personalização sem prova. SXX continua sem função operacional demonstrada. A PR #42 não deve ser integrada automaticamente: recuperar apenas evidência validada e compatível com a documentação actual.
+
+## 5. Correcções de navegação/documentação
+
+1. Excluir FE/POS das prioridades e do âmbito activo. Preservar o relatório histórico de OD/OL/FE sem o tratar como tarefa aberta.
+2. Corrigir VO para BO/BO2/BI no âmbito de dossiers internos; não manter uma prioridade VO independente sem evidência nova.
+3. Actualizar as origens OL: PR, VZ, OX, OLBB, OW/OWLI, GPC, FACA/FACC/FACD; classificar VY como origem de OD, não OL directa.
+4. Actualizar BIPRECAT sem afirmar que o mecanismo de criação/conversão está conhecido.
+5. No grafo estrutural, só desenhar arestas com predicados físicos observados. Relações funcionais/documentadas devem permanecer visualmente distintas.
+6. Retirar Manufactor das prioridades de produção; manter a investigação no PHC Gestão.
+7. Actualizar a continuidade de Stock: a PR #40 integrou o trabalho relevante; a PR #34 foi substituída/fechada e o guião SQL read-only está na main. Não indicar a antiga branch como activa.
+8. D-024/D-025 surgem na PR #30 divergente; não declarar que estão integradas/aprovadas na main sem recuperação e validação isolada do texto.
+
+## 6. Pendências concretas para a próxima sessão
+
+### Sem computador / sem acesso SQL
+- Rever estaticamente os triggers já disponíveis para completar a matriz de origens OL, sem repetir o que está acima.
+- Confrontar os relatórios específicos de SAL, SX/SXX, inventários, produção e devolução de títulos com o índice/grafo.
+- Preparar a revisão isolada de D-024/D-025; não integrar a PR #30 inteira.
+- Actualizar documentação de navegação para que não contenha prioridades excluídas nem branches/PR antigas como activas.
+
+### Quando houver acesso à base
+- Executar apenas docs/sql/pendentes-transferencias-stock-phc-gestao-2026-11-27.sql, guardar os quatro conjuntos de resultados e responder às perguntas registadas no documento de continuidade Stock.
+- Só depois fechar sinais/configuração CM2 e reversões da transferência.
+- Para SAL/SX/SXX e produção, formular consultas específicas apenas depois de esgotar a evidência estática/documental existente.
+
+## 7. Regras para continuar
+
+- Não alterar dados PHC nem executar testes destrutivos.
+- Não converter ausência de evidência em prova de ausência.
+- Não generalizar resultados de uma instalação para todas.
+- Não criar branches por cada área; manter uma única linha de consolidação documental.
+- Não duplicar relatórios: actualizar a fonte canónica ou o índice/grafo.
+- Preservar a distinção entre documentação PHC, código standard, configuração instalada, observação empírica e interpretação.
+- Não reabrir FE/POS nem Manufactor como âmbito de investigação.
+
+## 8. Ponto de entrada para o novo chat
+
+Começar por este documento e depois ler:
+1. docs/knowledge/indice-investigacao-funcional-phc-continuidade-2026-11-27.md
+2. docs/audits/grafos-phc-funcional-e-estrutural-2026-11-25.md
+3. docs/research/od-ol-tesouraria-ba-fe.md (usar apenas OD/OL/BA/BL/BR/BX/BABR; FE é histórico excluído)
+4. docs/audits/investigacao-funcional-dossiers-internos-stock-cativo-precativo-2026-11-25.md
+5. docs/knowledge/continuity-stock-phc-gestao-2026-11-27.md
+6. docs/audits/investigacao-tecnica-stock-grelhas-sx-sxx-2026-11-26.md
+7. docs/audits/investigacao-ciclo-devolucao-titulos-2026-11-27.md
+
+**Não começar uma nova investigação de raiz.** Primeiro validar a coerência documental desta consolidação; depois escolher uma única lacuna técnica com maior valor e evidência disponível.
