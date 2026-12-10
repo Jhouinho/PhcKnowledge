@@ -20,38 +20,32 @@ A continuação desta investigação deve concentrar-se no **PHC Gestão** e no 
 - A investigação de `SX/SXX` concluiu que o mecanismo de actualização de `SX.stock` continua por localizar; não assumir que os triggers SL o actualizam.
 - A configuração previamente observada para o dossier `TS.ndos = 5` inclui `TS.stocks = 1`, `TS.cmstocks = 98` e `TS.cm2stocks = 48`. Foi também observada a ligação `TS.tsstamp = TS2.ts2stamp`. Estes valores são evidência já recolhida, não devem ser novamente pedidos sem necessidade.
 
-## Pendências SQL — executar quando houver acesso à CSDefault202603
+## Pendências SQL — estado 2026-12-10
 
-O guião de leitura está guardado na `main` em:
+Guião: [`docs/sql/pendentes-transferencias-stock-phc-gestao-2026-11-27.sql`](../sql/pendentes-transferencias-stock-phc-gestao-2026-11-27.sql)  
+Resultados e interpretação: [`docs/audits/resultados-sql-transferencias-cm2-biprecat-2026-12-10.md`](../audits/resultados-sql-transferencias-cm2-biprecat-2026-12-10.md)
 
-[`docs/sql/pendentes-transferencias-stock-phc-gestao-2026-11-27.sql`](../sql/pendentes-transferencias-stock-phc-gestao-2026-11-27.sql)
+| Pergunta | Valor em `CSDefault202603` |
+|---|---|
+| `TS.trfa` (ndos=5) | **1** |
+| `TS.producao` | **0** |
+| `TS2.trocaequi` | **0** |
+| Identificador CM2 | coluna **`cm`**; descrição `cmdesc` |
+| CM2 98 | Saida p/trf; `mudapcpond=0`; `mudapcult=0`; `entrada=0` |
+| CM2 48 | Entrada p/trf; `mudapcpond=0`; `mudapcult=1`; `entrada=1` |
 
-O guião não altera dados nem objectos. Executa quatro blocos:
+Confirmação prévia mantida: `stocks=1`, `cmstocks=98`, `cm2stocks=48`, ligação `TS.tsstamp=TS2.ts2stamp`.
 
-1. Inventaria as colunas reais de `TS`, `TS2` e `CM2`, sem presumir campos ainda não confirmados.
-2. Devolve a configuração dos registos `TS` com `ndos = 5`.
-3. Devolve `TS` e o registo associado de `TS2`, usando a ligação já observada `TS.tsstamp = TS2.ts2stamp`.
-4. Devolve os registos de `CM2`, para localizar os códigos 98 e 48 e os respectivos parâmetros de valorização.
+**Interpretação fechada ao nível de configuração:** movimento principal (armazém origem) = 98/saída; complementar (destino) = 48/entrada; com `trfa=1`, `ST.stock` global não deve variar e `SA` redistribui. Sem linhas BI/SL nesta base para reconciliar uma transferência real.
 
-**Perguntas a fechar com os resultados:**
-
-- Qual é o valor efectivo de `TS.trfa` no dossier 5?
-- Qual é o valor efectivo de `TS.producao` no dossier 5?
-- Qual é o valor efectivo de `TS2.trocaequi` associado?
-- Que campos de `CM2` identificam os códigos 98 e 48?
-- Quais são os valores de `mudapcpond` e `mudapcult` para ambos os códigos, caso esses campos existam?
-- Com esses valores, que movimento usa cada código CM2 e como se reflecte em `SL`, `SA` e `ST`?
-
-**Procedimento quando houver acesso:** executar o ficheiro completo na base `CSDefault202603`, guardar os quatro conjuntos de resultados (ou exportá-los para CSV) e partilhá-los aqui. A análise continuará a partir desses resultados; não será necessário repetir consultas já respondidas. Se o bloco 3 falhar por alguma coluna de ligação inexistente, usar o resultado do bloco 1 para ajustar a ligação antes de prosseguir.
+Não repetir o guião nesta base salvo mudança de configuração.
 
 ## Próxima sequência de trabalho
 
-1. Confirmar a versão exacta do ficheiro de triggers SQL no GitHub e reconfirmar a evidência citada no documento-base.
-2. Fechar as pendências SQL acima, começando pelo esquema real de `CM2`, `TS` e `TS2`.
-3. Fechar o sentido e os sinais de `TS.cmstocks` e `TS.cm2stocks`.
-4. Seguir uma transferência concreta: `TS → BI → SL` (dois movimentos) e reconciliar os efeitos em `SA` e `ST`.
-5. Analisar update, delete e anulação do dossier, confirmando reversões dos dois movimentos.
-6. Só depois retomar lacunas de `SAL`, `SX/SXX` e outros circuitos de stock.
+1. ~~Fechar pendências SQL de TS/TS2/CM2~~ — concluído em 2026-12-10.
+2. Sentido de `cmstocks`/`cm2stocks` fechado para o dossier 5 (98 saída / 48 entrada).
+3. Reconciliação `TS → BI → SL → SA/ST` e reversões: apenas em cópia descartável com dados; não nesta CSDefault vazia de BO/BI.
+4. Retomar `SAL` / `SX/SXX` / inventário com a evidência estática e, se necessário, consultas SQL específicas.
 
 ## Regras de rigor
 
@@ -74,8 +68,7 @@ Começar por ler este documento e o documento-base/auditoria referidos no cabeç
 ## Actualização de continuidade — 10-12-2026
 
 - A PR #40 integrou na main o trabalho de stock/transferências; a PR #34 foi substituída/fechada. A referência à antiga branch foi corrigida.
-- O guião SQL indicado acima já está na main; não o procurar numa branch antiga.
-- O âmbito é PHC Gestão. Manufactor permanece apenas como contexto histórico e não deve orientar conclusões.
-- Prioridades após a consolidação: interpretar CM2 e reversões com os resultados do guião; depois aprofundar SAL, SX/SXX, inventários e produção PHC Gestão.
-- FE/POS estão excluídos do âmbito activo.
-- Consultar docs/knowledge/consolidacao-conhecimento-handoff-2026-12-10.md para a matriz global e o ponto de entrada do novo chat.
+- O guião SQL foi executado em `CSDefault202603`; resultados em [resultados-sql-transferencias-cm2-biprecat-2026-12-10.md](../audits/resultados-sql-transferencias-cm2-biprecat-2026-12-10.md).
+- Dossier 5: `trfa=1`, `producao=0`, `trocaequi=0`, CM2 98=saída / 48=entrada.
+- Próximo: SX/SXX/inventário ou teste controlado de transferência noutra base; FE/POS excluídos.
+- Consultar docs/knowledge/consolidacao-conhecimento-handoff-2026-12-10.md para a matriz global.

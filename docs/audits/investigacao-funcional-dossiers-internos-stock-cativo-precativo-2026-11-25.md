@@ -364,6 +364,18 @@ Expressão oficial: `BIPRECAT.bistamp = bi.bistamp`, com display «Linhas de Pr�
 
 **Estado após esta passagem:** limpeza e dualidade `bistampfor`/`bistampcli` reforçadas; escrita e conversão técnica **continuam por localizar fora do script de triggers versionado**.
 
+#### 9.2.2 Esquema físico em CSDefault202603 — 2026-12-10
+
+Consulta read-only ao catálogo SQL:
+
+- **BIPRECAT:** `biprecatstamp` (PK), `bostampcli`, `bostampfor`, `bistampcli`, `bistampfor`, `bostamp`, auditoria, `marcada`. Contagem = 0.
+- **EBIPRECAT:** `ebiprecatstamp` (PK), mesmos lados cli/for, `bostamp`, `ebostamp`, auditoria, `marcada`. Contagem = 0.
+- **BI2.precatstamp** existe; ligação operacional a BIPRECAT não demonstrada.
+- REL `BIPRECAT.bistamp=bi.bistamp` **não** corresponde a uma coluna física `bistamp` nesta instalação — usar `bistampcli`/`bistampfor`.
+- Definições de triggers/modules instalados não legíveis para pesquisa textual; 0 hits em `sys.sql_modules` legíveis.
+
+Detalhe: [resultados-sql-transferencias-cm2-biprecat-2026-12-10.md](resultados-sql-transferencias-cm2-biprecat-2026-12-10.md).
+
 ### 9.3 BI2.precatstamp e EBIPRECAT
 
 O inventário disponível também menciona `BI2.precatstamp` e a tabela `EBIPRECAT` (com os campos identificados `ebiprecatstamp`, `ebostamp` e `bostamp`).

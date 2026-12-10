@@ -293,8 +293,8 @@ O grafo não é ERD físico e não afirma FKs SQL. O facto de uma ligação esta
 3. Não generalizar a divergência entre fontes (PR #42).
 
 ### Prioridade 5 — transferências de stock / CM2
-1. Quando houver acesso SQL, executar `docs/sql/pendentes-transferencias-stock-phc-gestao-2026-11-27.sql`.
-2. Fechar sinais CM2 e reversões; ver [continuidade Stock](continuity-stock-phc-gestao-2026-11-27.md).
+1. Guião executado em CSDefault202603 (2026-12-10): `trfa=1`, CM2 98=saída / 48=entrada. Ver [resultados SQL](../audits/resultados-sql-transferencias-cm2-biprecat-2026-12-10.md).
+2. Reversões e reconciliação BI→SL→SA/ST só em base com dados; não repetir o guião nesta CSDefault.
 
 ### Prioridade 6 — BO / dossiers internos e produção PHC Gestão
 1. Revalidar `tr_bo_*` e efeitos demonstráveis; não manter VO autónomo.
@@ -324,7 +324,7 @@ A investigação de OD/OL e da reconciliação bancária está integrada em [Inv
 
 O conhecimento de stock e as pendências SQL estão integrados em [Ponto de continuidade — investigação de stocks PHC Gestão](continuity-stock-phc-gestao-2026-11-27.md). O guião de leitura está em `docs/sql/pendentes-transferencias-stock-phc-gestao-2026-11-27.sql`; executar apenas quando houver acesso à base indicada e guardar os quatro conjuntos de resultados. Não repetir consultas já respondidas.
 
-**Próxima prioridade global:** matriz OL feita; BIPRECAT escrita ausente no SQL versionado. A seguir sem SQL: SX/SXX/inventário ou lacunas funcionais OL. Com SQL: esquema BIPRECAT + objectos programáveis, ou guião CM2. FE/POS excluídos. BO/BO2/BI substitui VO.
+**Próxima prioridade global:** matriz OL, CM2/transferência (config) e esquema BIPRECAT fechados nesta continuidade. A seguir: SX/SXX/inventário. FE/POS excluídos. BO/BO2/BI substitui VO.
 
 **Este índice foi criado em 27-11-2026 e actualizado em 09-12-2026 para incorporar a continuação da investigação de FE. Os merges #31, #32, #38, #39 e #40 mantêm-se como histórico da consolidação. A integração documental não significa que os circuitos PHC estejam todos fechados ou validados em runtime.**
 

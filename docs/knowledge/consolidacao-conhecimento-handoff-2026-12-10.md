@@ -59,7 +59,7 @@ Fonte canónica: docs/audits/investigacao-funcional-dossiers-internos-stock-cati
 | FT/FI/TD | Estrutura, configuração e condições dos triggers analisadas. | Ramos condicionais e validação em instalações concretas. |
 | BO/BO2/BI | Dossiers, cópia, satisfação de linhas, obistamp, qtt2, reservas e anulação lógica documentados. | Fechar ramos condicionais e validar configurações/cenários reais. |
 | BI/SL/ST/SA | Origens condicionais de movimentos e efeitos nos acumulados identificados. | Confirmar circuitos e reversões em ambiente controlado. |
-| Transferências | Dois movimentos SL possíveis; configuração observada para TS.ndos=5: TS.stocks=1, cmstocks=98, cm2stocks=48; ligação TS/TS2 identificada. | Interpretar CM2, sinais e reversões com os resultados do guião SQL já versionado. |
+| Transferências | ndos=5: stocks=1, cmstocks=98 (saída), cm2stocks=48 (entrada), trfa=1, producao=0, trocaequi=0; CM2 mudapcpond/mudapcult/entrada confirmados. | Reconciliação BI→SL→SA/ST e reversões em base com dados; não repetir guião nesta CSDefault. |
 | STIC/STIL | Inventários físicos e ligação dos movimentos SL ao cabeçalho STIC documentados. | Algoritmo de lançamento, casos sem movimentos e relação por linha; não assumir 1:1 STIL/SL. |
 | SAL | Estrutura de saldo detalhado por lote identificada. | Mecanismo que mantém os saldos por localizar. |
 | SX | Saldos por artigo/armazém/cor/tamanho identificados. | Mecanismo que actualiza SX.stock por localizar. |
@@ -68,7 +68,7 @@ Fonte canónica: docs/audits/investigacao-funcional-dossiers-internos-stock-cati
 | OD/OL | Distinção OD/OL; matriz canónica de origens em matriz-origens-ol-phc-gestao-2026-12-10.md (inclui PR/OLBB). | Validar funcionalmente lacunas marcadas na matriz; não assumir conversão genérica OD→OL. |
 | BA/BL/BR/BX/BABR | Estrutura e ligações principais, reconciliação e riscos estáticos documentados. | Validação transaccional; tabelas BA/BR/BABR estavam vazias na baseline consultada; testar risco em tr_babr_delete e operações multi-linha. |
 | CH/CHL/OY/OX/OL/CC | Dois cenários reais de devolução em cópia de testes; inversão de transferência em OL observada. | Origem de CHL.contado e efeitos compensatórios em CC/RE por esclarecer; não generalizar os dois cenários. |
-| BIPRECAT | Funcional + limpezas com predicados `bistampfor`/`bistampcli`; escrita ausente no SQL versionado. | Criação/conversão técnica fora dos triggers; esquema físico completo; papel de EBIPRECAT/BI2.precatstamp. |
+| BIPRECAT | Esquema físico em CSDefault (lados cli/for + bostamps); limpezas documentadas; 0 linhas; escrita ausente no SQL legível. | Mecanismo de escrita/conversão (aplicação); papel de EBIPRECAT/BI2.precatstamp; REL `bistamp` ≠ colunas físicas. |
 
 ### 4.1 SX/SXX — divergência entre fontes
 
@@ -99,9 +99,9 @@ Conclusão: não afirmar genericamente que os triggers não mantêm SX. Há impl
 - Preparar a revisão isolada de D-024/D-025; não integrar a PR #30 inteira.
 
 ### Quando houver acesso à base
-- Executar apenas docs/sql/pendentes-transferencias-stock-phc-gestao-2026-11-27.sql, guardar os quatro conjuntos de resultados e responder às perguntas registadas no documento de continuidade Stock.
-- Só depois fechar sinais/configuração CM2 e reversões da transferência.
-- Para SAL/SX/SXX e produção, formular consultas específicas apenas depois de esgotar a evidência estática/documental existente.
+- Guião de transferências/CM2 **já executado** em CSDefault202603 (2026-12-10); ver docs/audits/resultados-sql-transferencias-cm2-biprecat-2026-12-10.md. Não repetir.
+- Esquema BIPRECAT/EBIPRECAT já obtido na mesma passagem.
+- Reversões de transferência e SX/SXX: só com consultas específicas ou cópia com dados; CSDefault sem BO/BI/SL.
 
 ## 7. Regras para continuar
 
@@ -125,4 +125,4 @@ Começar por este documento e depois ler:
 7. docs/audits/investigacao-tecnica-stock-grelhas-sx-sxx-2026-11-26.md
 8. docs/audits/investigacao-ciclo-devolucao-titulos-2026-11-27.md
 
-**Não começar uma nova investigação de raiz.** Coerência documental, matriz OL e varredura BIPRECAT (escrita ausente no SQL versionado) estão feitas. Escolher a seguir uma única lacuna: SX/SXX/inventário, lacunas funcionais da matriz OL, ou — com acesso SQL — esquema BIPRECAT + objectos programáveis / guião CM2.
+**Não começar uma nova investigação de raiz.** Coerência, matriz OL, BIPRECAT (escrita ausente + esquema físico) e guião CM2/transferências estão feitos. Próxima lacuna preferida: SX/SXX/inventário (estático ou SQL pontual).

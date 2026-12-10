@@ -351,7 +351,7 @@ Prioridades activas (10-12-2026). FE/POS estão excluídos.
 2. **Reconciliação bancária:** risco estático de `tr_babr_delete` e operações multi-linha BA; localizar criação/remoção aplicacional de BABR. Sem dados BA/BR/BABR na baseline consultada.
 3. **BIPRECAT:** escrita ausente no SQL versionado; com acesso à base, obter esquema + procedures/funções/views; sem SQL, não repetir a varredura de triggers.
 4. **SX/SXX e inventário:** localizar quem mantém `SX.stock`, esclarecer SXX e o lançamento STIC/STIL; não generalizar a divergência entre fontes (PR #42).
-5. **Transferências de stock / CM2:** executar o guião SQL read-only quando houver acesso à base; fechar sinais e reversões.
+5. **Transferências de stock / CM2:** configuração dossier 5 fechada (`trfa=1`, 98 saída / 48 entrada); reversões só com dados reais.
 6. **BO / dossiers internos:** revalidar triggers BO e efeitos demonstráveis em BI/stock/tesouraria; não manter VO como tema autónomo.
 7. **Produção PHC Gestão:** fechar consumo de componentes e entrada de acabado sem extrapolar Manufactor.
 
