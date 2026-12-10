@@ -370,7 +370,7 @@ A integração não altera os limites de âmbito aprovados em D-022. Qualquer ex
 
 
 
-## 14. D-023 — Identidade e correspondência cross-installation
+## 15. D-023 — Identidade e correspondência cross-installation
 
 **Data: 24-11-2026 — Estado: APROVADA.**
 
@@ -389,7 +389,7 @@ O contrato normativo completo está em [D-023 — Identidade e correspondência 
 D-023 complementa D-015 a D-022 e prevalece em caso de conflito sobre identidade e correspondência entre instalações.
 
 
-## 15. D-024 — Descoberta progressiva de conhecimento funcional
+## 16. D-024 — Descoberta progressiva de conhecimento funcional
 
 **Data: 24-11-2026 — Estado registado na proposta original: APROVADA.**  
 **Estatuto: objectivo fundamental do produto PHC Knowledge.**
@@ -422,7 +422,7 @@ A investigação do PHC Standard na CS Default cruza três fontes: (a) a base de
 
 D-024 complementa D-015 a D-023 e não altera os respectivos contratos de identidade, proveniência, captura ou correspondência.
 
-## 16. D-025 — Camada independente de conhecimento funcional persistente
+## 17. D-025 — Camada independente de conhecimento funcional persistente
 
 **Data: 24-11-2026 — Estado registado na proposta original: APROVADA.**
 
