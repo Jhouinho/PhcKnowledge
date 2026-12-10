@@ -62,7 +62,7 @@ Fonte canónica: docs/audits/investigacao-funcional-dossiers-internos-stock-cati
 | Transferências | ndos=5: stocks=1, cmstocks=98 (saída), cm2stocks=48 (entrada), trfa=1, producao=0, trocaequi=0; CM2 mudapcpond/mudapcult/entrada confirmados. | Reconciliação BI→SL→SA/ST e reversões em base com dados; não repetir guião nesta CSDefault. |
 | STIC/STIL | Inventários físicos e ligação dos movimentos SL ao cabeçalho STIC documentados. | Algoritmo de lançamento, casos sem movimentos e relação por linha; não assumir 1:1 STIL/SL. |
 | SAL | Estrutura de saldo detalhado por lote identificada. | Mecanismo que mantém os saldos por localizar. |
-| SX | Schema/PK CSDefault; Fonte A sem `SX.stock`; Fonte B (`PhcKnowledgeScanner/triggers`) mantém `SX.stock` + cria combinações — evidência isolada 2026-12-10. | Qual família de triggers está activa em cada instalação; causa da divergência. |
+| SX | Schema CSDefault; A/B textuais; em 3 bases locais com grelhas `SX.stock` reconcilia 100% com SL assinado (comportamento tipo B). | Causa textual A vs B; prova de definição encriptada; SXX/inventário. |
 | SXX | Schema quase gémeo de SX; PK só `sxxstamp`; REL a ST; 0 linhas; sem escritas A/B. | Papel operacional e sincronização com SX não demonstrados. |
 | Produção PHC Gestão | Indicador BI.producao e contexto dos movimentos identificados. | Demonstrar circuito de consumo de componentes e entrada de produto acabado no PHC Gestão. Manufactor não é prova. |
 | OD/OL | Distinção OD/OL; matriz canónica de origens em matriz-origens-ol-phc-gestao-2026-12-10.md (inclui PR/OLBB). | Validar funcionalmente lacunas marcadas na matriz; não assumir conversão genérica OD→OL. |
@@ -126,4 +126,4 @@ Começar por este documento e depois ler:
 7. docs/audits/investigacao-tecnica-stock-grelhas-sx-sxx-2026-11-26.md
 8. docs/audits/investigacao-ciclo-devolucao-titulos-2026-11-27.md
 
-**Não começar uma nova investigação de raiz.** Coerência, matriz OL, BIPRECAT, CM2, schema SX/SXX e evidência isolada Fonte A/B de `SX.stock` estão feitos. Próximo: classificar instalações (triggers A vs B) ou integrar a PR #44 na main; SXX/inventário continuam abertos.
+**Não começar uma nova investigação de raiz.** Pacote #44 na main; classificação comportamental SX (tipo B nas bases com grelhas) em classificacao-instalacoes-sx-stock-familia-2026-12-10.md. Próximo: SXX/inventário, ou comparar exportação descriptografada com Fonte B.

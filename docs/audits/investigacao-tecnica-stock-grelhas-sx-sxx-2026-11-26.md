@@ -245,4 +245,6 @@ O schema da inspecção já foi coberto na §13.1; o perfil em CSDefault (0 linh
 | Views Web de grelhas | Ausentes nesta baseline |
 | PR #42 | Não integrada; evidência isolada materializada |
 
-**Próximo passo útil:** numa instalação, identificar se os `tr_sl_*` activos seguem A ou B (versão/build + definição), sem expor cliente; ou observar escritas numa cópia com artigo de grelha.
+**Continuação 2026-12-10 — classificação local:**  
+[classificacao-instalacoes-sx-stock-familia-2026-12-10.md](classificacao-instalacoes-sx-stock-familia-2026-12-10.md).  
+Em três bases com grelhas, `SX.stock` = somatório assinado de SL (100% na amostra). Definições `tr_sl_*` ilegíveis; comportamento **compatível com Fonte B / equivalente**. Bases sem SL de grelha ficam indeterminadas.
