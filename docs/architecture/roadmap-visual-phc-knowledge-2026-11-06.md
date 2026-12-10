@@ -485,3 +485,32 @@ D-023 foi aprovado e documentado em [Contrato D-023 — Identidade e correspond�
 ### Estado e limites
 
 D-023 fecha o contrato conceptual; a matriz por ObjectKind v0.5 incorpora a evidência limitada de T-A e T-B, mas continua draft e não significa que exista implementação física de correspondências. Não iniciar materialização SQL Server enquanto os contratos e critérios de identidade/proveniência necessários não estiverem fechados. A materialização continua no roadmap, depois da validação e decisão técnica.
+
+
+## 13. D-024 e D-025 — conhecimento funcional progressivo e persistente — 2026-11-24
+
+A recuperação selectiva de D-024 e D-025 formaliza a direcção de produto: o PHC Knowledge deve passar da consulta de inventário técnico para a descoberta, correlação, investigação e validação de conhecimento sobre o funcionamento do PHC.
+
+### D-024 — descobrir e validar
+
+- Distinguir factos observados, relações técnicas identificadas, hipóteses funcionais e conclusões validadas.
+- Manter evidências, contexto, proveniência e limitações ligadas a cada afirmação.
+- Permitir navegar de uma explicação funcional para os objectos e evidências que a sustentam.
+- Usar a factura 429 (FT → FI → SL → ST) apenas como caso exploratório, não como regra universal.
+- Construir primeiro uma base útil, estruturada e rastreável; IA/RAG são posteriores e não substituem validação.
+
+### D-025 — preservar o conhecimento derivado
+
+- Separar conceptualmente a evidência técnica recolhida e materializada do conhecimento funcional derivado dessa evidência.
+- Persistir o conhecimento derivado no SQL Server central, com referências a objectos, evidências, captura, instalação/standard, versão e âmbito.
+- Manter estados distintos para observações, relações, hipóteses e conclusões validadas.
+- Não promover conhecimento de uma instalação a PHC Standard nem partilhá-lo automaticamente.
+- Não autorizar escrita directa de ferramentas de análise na base central nem fixar já schema físico, API ou contrato de importação.
+
+### Compatibilidade com D-016 e sequência
+
+O ciclo Scanner → pacote IKP/ZIP → validação e materialização SQL Server → verificação → eliminação do ZIP permanece regido por D-016. D-024/D-025 não criam um transporte alternativo nem dispensam a retenção da captura materializada, dos receipts, da proveniência ou do histórico. O conhecimento funcional é uma camada conceptual derivada, ligada às evidências materializadas.
+
+Próxima sequência: experimentar a metodologia num circuito PHC concreto com evidências reais; avaliar a qualidade das descobertas e a rastreabilidade; só depois propor modelo físico, validações de importação e persistência. Não alterar Scanner, collectors, SQLite, schemas executáveis IKP, migrations, materialização ou RAG sem proposta e aprovação próprias.
+
+Referência normativa: [D-024 e D-025 — decisões aprovadas](decisoes-aprovadas-2026-11-21.md).

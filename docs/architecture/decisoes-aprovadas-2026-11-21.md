@@ -370,7 +370,7 @@ A integração não altera os limites de âmbito aprovados em D-022. Qualquer ex
 
 
 
-## 14. D-023 — Identidade e correspondência cross-installation
+## 15. D-023 — Identidade e correspondência cross-installation
 
 **Data: 24-11-2026 — Estado: APROVADA.**
 
@@ -387,3 +387,62 @@ O contrato normativo completo está em [D-023 — Identidade e correspondência 
 9. A análise cross-installation confirmou 12 pares observacionais `formb`/`formc`, sem validar matching universal, `Correspondence.Confirmed`, `SameStandardEntity` ou classificação. A investigação da projecção SQL concluiu que as diferenças de metadata nos 4 905 pares são exclusivamente datas de catálogo. C1/C2 demonstrou estabilidade temporal observacional; T-A demonstrou controlo sem mutações; T-B demonstrou detecção de alteração e reposição byte a byte numa âncora `formc`, mantendo identidade observada e MetadataFingerprint estáveis e DefinitionFingerprint indisponível. Estes ensaios não validam normalização semântica, identidade persistente ou generalização. D-023 aprova o contrato conceptual, mas não autoriza alterações ao Scanner, collectors, SQLite, schemas executáveis IKP, migrations/materialização SQL Server ou RAG. Essas alterações exigem proposta técnica e aprovação posterior.
 
 D-023 complementa D-015 a D-022 e prevalece em caso de conflito sobre identidade e correspondência entre instalações.
+
+
+## 16. D-024 — Descoberta progressiva de conhecimento funcional
+
+**Data: 24-11-2026 — Estado registado na proposta original: APROVADA.**  
+**Estatuto: objectivo fundamental do produto PHC Knowledge.**
+
+O PHC Knowledge deve permitir descobrir, construir, relacionar e validar progressivamente conhecimento sobre o funcionamento do PHC, partindo dos objectos técnicos e evidências recolhidos e materializados pela plataforma e seguindo as relações que permitem compreender processos, dependências, regras e comportamentos funcionais.
+
+1. O produto não se limita a inventariar tabelas, campos, código ou personalizações. Deve explicar como os elementos técnicos participam no funcionamento do PHC.
+2. As capacidades fundamentais são descoberta, correlação, investigação progressiva, validação e acumulação de conhecimento contextualizado.
+3. O sistema distingue factos observados, relações identificadas, hipóteses funcionais e conclusões validadas. Origem, semântica, contexto, evidências e estado de validação são preservados.
+4. Uma relação inferida por análise de código não é apresentada como FK ou relação declarada PHC. Uma referência técnica não prova, por si só, uma regra de negócio ou causalidade funcional.
+5. A avaliação da recolha considera existência, completude, integridade, contexto e relações necessárias para responder a perguntas funcionais reais.
+6. O Portal permite navegar das conclusões para as evidências de origem e investigar circuitos a partir de objectos conhecidos, sem exigir conhecimento antecipado de todas as tabelas ou etapas.
+7. O estudo Frenetikmove da factura 429 (FT → FI → SL → ST) é um caso exploratório de referência para avaliar esta capacidade; não constitui regra universal do PHC nem conhecimento automaticamente transferível entre instalações.
+8. A evolução faz-se por etapas: qualidade da recolha; exploração estrutural e operacional; correlação rastreável; investigação e validação funcional; acumulação de conhecimento; e, posteriormente, eventual IA fundamentada em evidências.
+9. A IA não é pré-requisito e não substitui a validação. A fundação deve ser útil sem IA, estruturada, pesquisável e rastreável.
+10. Conhecimento específico de uma instalação permanece sujeito a proveniência, âmbito, governação e permissões; não se torna standard nem partilhável automaticamente.
+11. D-024 orienta decisões futuras sobre Scanner, modelo de conhecimento e Portal, mas não aprova alterações a collectors, queries, Scanner, SQLite, schemas executáveis IKP, migrations, materialização SQL Server, motor de inferência ou RAG. Cada alteração exige evidência, proposta técnica e aprovação específica.
+
+### Metodologia inicial de investigação — três fontes
+
+A investigação do PHC Standard na CS Default cruza três fontes: (a) a base de dados PHC, incluindo estrutura, metadados, relações e objectos disponíveis; (b) o ficheiro existente de triggers PHC encriptados, usando o processo de leitura/desencriptação disponível; e (c) a Enciclopédia PHC.
+
+- Cada evidência e afirmação derivada identifica a fonte concreta, referência/localização, versão ou contexto disponível e limitações. Informação coincidente em fontes diferentes mantém referências separadas.
+- Divergências entre fontes são registadas e investigadas, não resolvidas por suposição.
+- A Enciclopédia PHC é evidência documental; não prova, por si só, comportamento observado na CS Default.
+- O conteúdo dos triggers só é utilizado na medida em que esteja efectivamente acessível e legível; não se presume desencriptação ou pesquisa integral.
+- Distingue-se conteúdo directamente observado, relações técnicas identificadas, hipóteses funcionais e conclusões validadas.
+- A sequência inicial privilegia o PHC Standard com a CS Default. A investigação de instalações de clientes e personalizações é posterior, mantendo âmbitos e proveniências separados.
+- Esta metodologia orienta a experiência exploratória; não aprova alterações ao Scanner, collectors, queries, dados da CS Default, schemas executáveis ou persistência.
+
+D-024 complementa D-015 a D-023 e não altera os respectivos contratos de identidade, proveniência, captura ou correspondência.
+
+## 17. D-025 — Camada independente de conhecimento funcional persistente
+
+**Data: 24-11-2026 — Estado registado na proposta original: APROVADA.**
+
+1. O conhecimento funcional derivado da investigação é mantido numa camada conceptual independente, persistida no SQL Server central do PHC Knowledge. Esta camada não substitui nem confunde conhecimento derivado com a evidência técnica original.
+2. A recolha técnica do Scanner continua a ser materializada no SQL Server de acordo com os contratos de captura e importação aplicáveis. A separação definida nesta decisão é conceptual e de domínio: evidências técnicas materializadas e conhecimento funcional derivado são informação distinta, ligada por referências rastreáveis.
+3. Cada descoberta mantém referências aos objectos e evidências de origem, bem como ao âmbito, CaptureId, instalação ou referência standard e versão aplicáveis.
+4. Factos observados, relações identificadas, hipóteses funcionais e conclusões validadas mantêm estados distintos. A validação e a sua proveniência são registadas; uma hipótese não é promovida automaticamente a conclusão.
+5. Conhecimento PHC Standard e conhecimento específico de uma instalação mantêm âmbitos separados. Não há promoção ou partilha automática entre âmbitos ou instalações.
+6. Cursor, análise humana ou ferramentas futuras podem propor conhecimento, mas não são proprietários da persistência ou governação. Esta decisão não autoriza escrita directa do Cursor na base de dados central.
+7. O fluxo conceptual prevê produção de descobertas estruturadas; validação pelo PHC Knowledge de referências, integridade, proveniência, âmbito, permissões e duplicações; registo com estado apropriado; e navegação no Portal até às evidências originais.
+8. A persistência aproveita o SQL Server central previsto para o produto; não se decide criar uma base de dados paralela.
+9. Investigação, descoberta, referência a objecto, relação, evidência, validação e âmbito são conceitos de domínio preliminares. Não constituem schema físico, tabelas, entidades, APIs ou contrato de importação aprovados.
+10. Um pacote estruturado e versionado (por exemplo, JSON) é apenas uma hipótese de formato para transportar propostas de conhecimento derivado; não altera nem substitui o pacote IKP de transporte das capturas e não constitui contrato aprovado.
+11. A primeira experiência é exploratória, com Cursor sobre artefactos reais da CS Default e resultados estruturados fora da base central. Só depois de avaliar a qualidade e utilidade das descobertas será apresentada proposta técnica para importação e persistência.
+12. D-025 não autoriza alterações a código, Scanner, collectors, queries, workspace SQLite, schemas executáveis IKP, migrations, materialização SQL Server ou RAG. Cada alteração exige proposta técnica e aprovação específica.
+
+### Relação com a captura e o ZIP — compatibilidade com D-016
+
+D-025 não altera o ciclo já aprovado em D-016: o Scanner recolhe dentro do âmbito declarado e produz o pacote autónomo; o ZIP é transporte temporário; o Knowledge valida e materializa a captura no SQL Server; e o ZIP só é eliminado após verificação integral da materialização. A eliminação do ZIP não elimina a captura materializada, a sua identidade, os receipts, a proveniência ou o histórico exigido pelos contratos aplicáveis.
+
+A camada de conhecimento funcional não é um segundo destino para o ZIP nem uma cópia informal dos artefactos. É onde se registam interpretações e conclusões derivadas, ligadas às evidências técnicas materializadas. A evidência de origem mantém-se consultável segundo as políticas de retenção e os contratos de armazenamento aprovados.
+
+D-025 concretiza a acumulação de conhecimento prevista em D-024, sem alterar os contratos de identidade, proveniência, captura ou correspondência aprovados em D-015 a D-023. Qualquer implementação física exige proposta técnica e aprovação posterior.
