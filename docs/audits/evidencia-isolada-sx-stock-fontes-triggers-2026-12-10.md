@@ -66,6 +66,9 @@ Nas duas fontes: **nenhuma** referência a `SXX` nos triggers SL/BI/BO2/SGC/SGT 
 4. SXX continua sem escritor nestas exportações.
 5. A PR #42 permanece **fora** da main; este documento recupera apenas evidência revalidada.
 
-## 7. Próximo passo
+## 7. Próximo passo / continuação
 
-Identificar, numa instalação concreta (metadados de versão/build + hash/definição dos `tr_sl_*`), qual das duas famílias está activa — sem expor dados de cliente. Até lá, documentar sempre a fonte SQL usada.
+Classificação comportamental local (2026-12-10):  
+[classificacao-instalacoes-sx-stock-familia-2026-12-10.md](classificacao-instalacoes-sx-stock-familia-2026-12-10.md).
+
+Onde há grelhas em uso nas bases analisadas, `SX.stock` reconcilia com o somatório assinado de SL (modelo Fonte B / equivalente). Definições instaladas continuam ilegíveis — documentar sempre a fonte SQL quando for textual.
