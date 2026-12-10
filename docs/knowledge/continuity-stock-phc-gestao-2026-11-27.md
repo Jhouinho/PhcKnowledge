@@ -2,8 +2,7 @@
 
 **Data:** 27-11-2026  
 **Repositório:** `Jhouinho/PhcKnowledge`  
-**Branch de trabalho:** `docs/stock-production-handoff-main-2026-11-25`  
-**PR associada:** #34 (destino `main`)  
+**Estado de integração:** conteúdo relevante integrado na `main` pela PR #40; PR #34 substituída/fechada. Esta nota é continuidade histórica, não indicação de branch activa.  
 **Documento-base:** `docs/knowledge/phc-stock-production-investigation-handoff-2026-11-25.md`  
 **Investigação complementar:** `docs/audits/investigacao-tecnica-stock-grelhas-sx-sxx-2026-11-26.md`
 
@@ -23,7 +22,7 @@ A continuação desta investigação deve concentrar-se no **PHC Gestão** e no 
 
 ## Pendências SQL — executar quando houver acesso à CSDefault202603
 
-O guião de leitura está guardado no próprio repositório, nesta branch de trabalho:
+O guião de leitura está guardado na `main` em:
 
 [`docs/sql/pendentes-transferencias-stock-phc-gestao-2026-11-27.sql`](../sql/pendentes-transferencias-stock-phc-gestao-2026-11-27.sql)
 
@@ -65,8 +64,18 @@ O guião não altera dados nem objectos. Executa quatro blocos:
 
 ## Estado do repositório
 
-A investigação e as pendências SQL estão concentradas na branch de trabalho `docs/stock-production-handoff-main-2026-11-25`, associada à PR #34 para `main`. Não criar uma branch específica para cada conjunto de pendências. A `main` mantém-se inalterada até revisão e integração da PR.
+O conteúdo de stock foi integrado na `main` pela PR #40; a PR #34 foi substituída/fechada. O guião SQL está versionado na `main`. Não retomar a branch antiga nem criar branches por cada conjunto de pendências.
 
 ## Como retomar num chat novo
 
 Começar por ler este documento e o documento-base/auditoria referidos no cabeçalho. Não repetir a investigação desde o início. Se ainda não houver acesso ao SQL Server, continuar a análise estática dos triggers. Quando houver acesso, executar o guião SQL indicado em “Pendências SQL” e fechar apenas as lacunas com os resultados reais.
+
+
+## Actualização de continuidade — 10-12-2026
+
+- A PR #40 integrou na main o trabalho de stock/transferências; a PR #34 foi substituída/fechada. A referência à antiga branch foi corrigida.
+- O guião SQL indicado acima já está na main; não o procurar numa branch antiga.
+- O âmbito é PHC Gestão. Manufactor permanece apenas como contexto histórico e não deve orientar conclusões.
+- Prioridades após a consolidação: interpretar CM2 e reversões com os resultados do guião; depois aprofundar SAL, SX/SXX, inventários e produção PHC Gestão.
+- FE/POS estão excluídos do âmbito activo.
+- Consultar docs/knowledge/consolidacao-conhecimento-handoff-2026-12-10.md para a matriz global e o ponto de entrada do novo chat.
