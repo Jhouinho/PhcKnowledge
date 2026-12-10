@@ -87,7 +87,7 @@ Conclusão: não afirmar genericamente que os triggers não mantêm SX. Há impl
 5. No grafo estrutural, só desenhar arestas com predicados físicos observados. Relações funcionais/documentadas devem permanecer visualmente distintas.
 6. Retirar Manufactor das prioridades de produção; manter a investigação no PHC Gestão.
 7. Actualizar a continuidade de Stock: a PR #40 integrou o trabalho relevante; a PR #34 foi substituída/fechada e o guião SQL read-only está na main. Não indicar a antiga branch como activa.
-8. D-024/D-025 surgem na PR #30 divergente; não declarar que estão integradas/aprovadas na main sem recuperação e validação isolada do texto.
+8. D-024/D-025 foram recuperadas selectivamente para a proposta documental da branch `docs/recover-d024-d025-2026-12-10` e submetidas para revisão na PR própria. A PR #30 permanece aberta até essa recuperação ser revista e integrada; não integrar a PR #30 inteira.
 9. A divergência SX da PR #42 foi recuperada como evidência isolada revalidada (`docs/audits/evidencia-isolada-sx-stock-fontes-triggers-2026-12-10.md`); a PR #42 em si não é integrada automaticamente.
 
 ## 6. Pendências concretas para a próxima sessão
@@ -97,7 +97,7 @@ Conclusão: não afirmar genericamente que os triggers não mantêm SX. Há impl
 - Validar apenas as lacunas funcionais marcadas na matriz (FACA, OX/OLBB, OW/OWLI) ou cruzar Enciclopédia para essas origens.
 - BIPRECAT: a varredura SQL versionada da escrita está esgotada (só limpezas). Sem SQL de instalação, a próxima via é SX/SXX/inventário ou lacunas funcionais OL; com SQL, pedir esquema BIPRECAT + pesquisa de procedures/funções/views.
 - Confrontar os relatórios específicos de SAL, SX/SXX, inventários, produção e devolução de títulos com o índice/grafo.
-- Preparar a revisão isolada de D-024/D-025; não integrar a PR #30 inteira.
+- Rever a PR de recuperação selectiva D-024/D-025; após integração, fechar a PR #30 como histórica/substituída, preservando branch e commits.
 
 ### Quando houver acesso à base
 - Guião de transferências/CM2 **já executado** em CSDefault202603 (2026-12-10); ver docs/audits/resultados-sql-transferencias-cm2-biprecat-2026-12-10.md. Não repetir.
@@ -127,3 +127,10 @@ Começar por este documento e depois ler:
 8. docs/audits/investigacao-ciclo-devolucao-titulos-2026-11-27.md
 
 **Não começar uma nova investigação de raiz.** Pacote #44 na main; classificação comportamental SX (tipo B nas bases com grelhas) em classificacao-instalacoes-sx-stock-familia-2026-12-10.md. Próximo: SXX/inventário, ou comparar exportação descriptografada com Fonte B.
+
+
+## 9. D-024/D-025 — recuperação documental selectiva
+
+A proposta recupera o objectivo de descoberta progressiva de conhecimento funcional (D-024) e a camada conceptual independente para persistir conhecimento derivado (D-025). A captura técnica continua a ser recolhida pelo Scanner e materializada no SQL Server segundo D-016; o ZIP é eliminado apenas após verificação integral. A eliminação do ZIP não elimina a captura materializada, os receipts, a proveniência ou o histórico.
+
+A camada funcional guarda interpretações, relações, hipóteses e conclusões ligadas às evidências materializadas. Não define ainda schema físico, API, contrato de importação ou alterações ao Scanner. A PR #30 não deve ser integrada integralmente; a sua decisão e conteúdo são substituídos apenas depois da revisão e integração da PR selectiva.
