@@ -95,7 +95,9 @@ public class DatabaseHealthAnalyticsTests
         Assert.Equal(ColumnLoadAlertLevel.Critical, report.TopTablesByColumnCount[0].Alert);
         Assert.Contains(report.JunkCandidates, j => j.Table == "bo_bak");
         Assert.Contains(report.JunkCandidates, j => j.Table == "BACKUP_FT");
-        Assert.Contains(report.JunkCandidates, j => j.Table == "xyz_customapp");
+        // Sem dbo.dic: nomes sem padrão de lixo (ex. app custom) já não são lixo só por
+        // estarem fora do catálogo embutido de ~80 tabelas.
+        Assert.DoesNotContain(report.JunkCandidates, j => j.Table == "xyz_customapp");
         Assert.DoesNotContain(report.JunkCandidates, j => j.Table == "st");
         Assert.Equal(1, report.BackupPrefixTableCount);
         Assert.Equal("BACKUP_FT", report.JunkCandidates[0].Table);
@@ -156,6 +158,58 @@ public class DatabaseHealthAnalyticsTests
 
         Assert.DoesNotContain(report.JunkCandidates, j => j.Table.StartsWith("u_kapps", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(report.JunkCandidates, j => j.Table == "zzleftover");
+    }
+
+    [Fact]
+    public void Without_installation_dic_does_not_flag_core_phc_tables_missing_from_embedded_catalog()
+    {
+        // sx/sa/sgc/bo2 estão fora de phc_official_tables.txt (~80 nomes) mas são core PHC.
+        var now = DateTimeOffset.UtcNow;
+        var report = DatabaseHealthAnalytics.Build(
+        [
+            Table("dbo", "sx", columnCount: 30, userFields: 0, sizeKb: 5_000, now),
+            Table("dbo", "sa", columnCount: 20, userFields: 0, sizeKb: 2_000, now),
+            Table("dbo", "sgc", columnCount: 10, userFields: 0, sizeKb: 100, now),
+            Table("dbo", "bo2", columnCount: 40, userFields: 0, sizeKb: 800, now),
+            Table("dbo", "tmp_scratch", columnCount: 5, userFields: 0, sizeKb: 50, now),
+            Table("dbo", "BACKUP_CL", columnCount: 5, userFields: 0, sizeKb: 200, now),
+        ]);
+
+        Assert.False(report.InstallationDictionaryAvailable);
+        Assert.DoesNotContain(report.JunkCandidates, j => j.Table is "sx" or "sa" or "sgc" or "bo2");
+        Assert.Contains(report.JunkCandidates, j => j.Table == "tmp_scratch");
+        Assert.Contains(report.JunkCandidates, j => j.Table == "BACKUP_CL");
+        Assert.DoesNotContain(
+            report.JunkCandidates,
+            j => j.Reason.Contains("catálogo PHC oficial embutido", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData("sx", false, null)]
+    [InlineData("te", false, null)]
+    [InlineData("ml", false, null)]
+    [InlineData("tmp_x", true, null)]
+    [InlineData("copy_bo", true, null)]
+    public void DescribeJunkReason_without_dic_uses_name_heuristics_only(
+        string table,
+        bool expectJunk,
+        bool? inDic)
+    {
+        var reason = DatabaseJunkHeuristics.DescribeJunkReason(
+            table,
+            isOfficial: PhcOfficialTableCatalog.IsOfficial(table),
+            isCustomU: TableInventoryClassification.IsCandidateCustomName(table),
+            isMsShipped: false,
+            inInstallationDictionary: inDic);
+
+        if (expectJunk)
+        {
+            Assert.NotNull(reason);
+        }
+        else
+        {
+            Assert.Null(reason);
+        }
     }
 
     private static TechnicalObjectRecord Table(

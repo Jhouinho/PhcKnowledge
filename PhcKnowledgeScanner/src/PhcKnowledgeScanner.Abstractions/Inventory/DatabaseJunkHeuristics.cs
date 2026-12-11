@@ -5,6 +5,8 @@ namespace PhcKnowledgeScanner.Abstractions.Inventory;
 /// <summary>
 /// Heurísticas para candidatos a “lixo” em BDs PHC (backups, cópias, fora do dbo.dic).
 /// Não afirma destruição — só sinaliza revisão humana.
+/// O catálogo embutido <see cref="PhcOfficialTableCatalog"/> não decide lixo:
+/// sem <c>dbo.dic</c>, só entram padrões de nome (BACKUP%/tmp/cópia/teste/data).
 /// </summary>
 public static partial class DatabaseJunkHeuristics
 {
@@ -136,11 +138,13 @@ public static partial class DatabaseJunkHeuristics
             return "Nome sugere cópia/backup/teste (padrão típico de lixo residual).";
         }
 
-        // Fallback sem dic da instalação: catálogo oficial embutido (menos preciso).
-        if (inInstallationDictionary is null && !isOfficial && !isCustomU)
-        {
-            return "Não consta no catálogo PHC oficial embutido e não é tabela u_*.";
-        }
+        // Sem dbo.dic: não usar PhcOfficialTableCatalog como oráculo de lixo.
+        // O catálogo embutido (~80 nomes) é incompleto face ao core PHC (ex.: sx/sa/sgc)
+        // e gerava falsos positivos em instalações normais. isOfficial/isCustomU
+        // continuam a alimentar métricas de classificação no Dashboard, não esta lista.
+        _ = isOfficial;
+        _ = isCustomU;
+        _ = inInstallationDictionary;
 
         return null;
     }

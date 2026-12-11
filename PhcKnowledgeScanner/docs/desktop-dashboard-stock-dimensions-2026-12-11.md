@@ -63,7 +63,8 @@ Na mesma linha de trabalho, o Dashboard também apresenta:
 
 - perfil heurístico de utilização (módulos, volumes, alertas de consistência);
 - candidatos a lixo e carga de colunas vs limite PHC 255;
-- exclusão de pacotes conhecidos (ex.: Syslog KApps / `u_kapps*`) dos candidatos a lixo.
+- exclusão de pacotes conhecidos (ex.: Syslog KApps / `u_kapps*`) dos candidatos a lixo;
+- **lixo sem `dbo.dic`:** só padrões de nome (BACKUP%/tmp/cópia/teste); o catálogo embutido `phc_official_tables.txt` (~80 nomes) **não** marca lixo — evita falsos positivos em tabelas core ausentes dessa lista (ex.: `sx`, `sa`, `sgc`).
 
 Esses blocos são independentes do aviso de dimensões; todos consomem objectos já no workspace.
 

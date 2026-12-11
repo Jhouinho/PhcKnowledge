@@ -79,7 +79,9 @@ internal static class DashboardPresenter
         badgeBorder.Background = Brush("#222C38");
         captureSummary.Text = "Execute uma recolha para ver o resumo.";
         junkSummary.Text =
-            "Inclui BACKUP%, cópias/testes e tabelas físicas ausentes do dbo.dic. Exclui pacotes conhecidos (ex.: Syslog KApps / u_kapps*).";
+            "Inclui BACKUP%, nomes de cópia/teste e tabelas ausentes do dbo.dic (quando o dicionário foi recolhido). "
+            + "Sem dbo.dic, só padrões de nome — o catálogo PHC embutido não marca lixo. "
+            + "Exclui pacotes conhecidos (ex.: Syslog KApps / u_kapps*).";
         kpi.Children.Clear();
         topColumns.Children.Clear();
         junkTables.Children.Clear();

@@ -3,8 +3,13 @@ using System.Reflection;
 namespace PhcKnowledgeScanner.Abstractions.Inventory;
 
 /// <summary>
-/// Catálogo conservador de tabelas PHC oficiais (export <c>dbo.dic</c> / table_dictionary).
-/// Ausência no catálogo ≠ lixo automático; combina-se com heurísticas de nome e tamanho.
+/// Catálogo conservador de tabelas PHC oficiais (amostra / dic parcial) para
+/// métricas de classificação no Dashboard (<c>OfficialTableHits</c>).
+/// <para>
+/// Não usar como critério de lixo: a ausência de um nome aqui é normal
+/// (o ficheiro tem ~80 entradas; o core PHC e as instalações têm muitas mais).
+/// Lixo residual usa <see cref="DatabaseJunkHeuristics"/> + <c>dbo.dic</c> da instalação.
+/// </para>
 /// </summary>
 public static class PhcOfficialTableCatalog
 {
