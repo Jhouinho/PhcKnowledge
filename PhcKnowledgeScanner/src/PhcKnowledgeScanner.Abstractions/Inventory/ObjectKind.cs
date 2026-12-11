@@ -43,4 +43,6 @@ public static class ObjectKind
     public const string PhcUserTsqlFunction = "phc.user_tsql_function";
     /// <summary>Catálogo de tabelas do dicionário de dados da instalação (<c>dbo.dic</c>).</summary>
     public const string PhcDataDictionary = "phc.data_dictionary";
+    /// <summary>Sinais de utilização de cores, tamanhos e lotes na instalação.</summary>
+    public const string PhcStockDimensions = "phc.stock_dimensions";
 }

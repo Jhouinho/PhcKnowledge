@@ -1683,7 +1683,8 @@ public partial class MainWindow : Window
                 PanelUsageSignals,
                 PanelUsageModules,
                 PanelUsageVolumes,
-                TxtUsageConfidence);
+                TxtUsageConfidence,
+                PanelInstallMeta);
             GridRelations.ItemsSource = null;
             TxtAnalysisEmpty.Visibility = Visibility.Visible;
             return;
@@ -1719,7 +1720,8 @@ public partial class MainWindow : Window
             PanelUsageSignals,
             PanelUsageModules,
             PanelUsageVolumes,
-            TxtUsageConfidence);
+            TxtUsageConfidence,
+            PanelInstallMeta);
 
         await LoadAnalysisRelationsAsync();
         await LoadObjectsAsync();
@@ -2002,6 +2004,7 @@ public partial class MainWindow : Window
         "phc.custom_screen" => "Personalização de ecrã",
         "phc.user_tsql_function" => "Função T-SQL",
         "phc.data_dictionary" => "Dicionário de dados",
+        "phc.stock_dimensions" => "Dimensões de stock",
         "table" => "Tabelas u_*",
         "view" => "Views",
         "trigger" => "Triggers",
