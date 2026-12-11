@@ -144,7 +144,7 @@ public class DashboardCoverageAlertTests
     }
 
     [Fact]
-    public void Campos_proven_absent_with_complete_tables_inventory_allows_orphan_conclusion()
+    public void Campos_proven_absent_without_physical_coverage_is_inconclusive()
     {
         var coverages = new[]
         {
@@ -152,16 +152,16 @@ public class DashboardCoverageAlertTests
         };
         var objects = new[] { Table("st", 10), UserField("st", "u_extra") };
 
-        Assert.True(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
+        Assert.False(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
             objects, coverages, issues: null));
 
         var profile = DatabaseUsageProfileAnalytics.Build(objects, coverages);
 
         Assert.Contains(profile.ConsistencyAlerts, a =>
-            a.Code == "user_fields.physical_without_campos"
-            && a.Severity == ConsistencyAlertSeverity.Warning);
+            a.Code == "user_fields.physical_without_campos.coverage_incomplete"
+            && a.Severity == ConsistencyAlertSeverity.Inconclusive);
         Assert.DoesNotContain(profile.ConsistencyAlerts, a =>
-            a.Code == "user_fields.physical_without_campos.coverage_incomplete");
+            a.Code == "user_fields.physical_without_campos");
     }
 
     [Theory]
@@ -260,7 +260,7 @@ public class DashboardCoverageAlertTests
     }
 
     [Fact]
-    public void Campos_proven_empty_via_inventory_allows_orphan_conclusion()
+    public void Campos_proven_empty_without_physical_coverage_is_inconclusive()
     {
         var objects = new[]
         {
@@ -269,13 +269,15 @@ public class DashboardCoverageAlertTests
             UserField("st", "u_extra")
         };
 
-        Assert.True(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
+        Assert.False(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
             objects, coverages: null, issues: null));
 
         var profile = DatabaseUsageProfileAnalytics.Build(objects, coverages: null);
         Assert.Contains(profile.ConsistencyAlerts, a =>
-            a.Code == "user_fields.physical_without_campos"
-            && a.Severity == ConsistencyAlertSeverity.Warning);
+            a.Code == "user_fields.physical_without_campos.coverage_incomplete"
+            && a.Severity == ConsistencyAlertSeverity.Inconclusive);
+        Assert.DoesNotContain(profile.ConsistencyAlerts, a =>
+            a.Code == "user_fields.physical_without_campos");
     }
 
     [Fact]
@@ -395,6 +397,37 @@ public class DashboardCoverageAlertTests
         };
         Assert.False(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
             objects, camposPartial, issues: null));
+    }
+
+ 
+    [Fact]
+    public void PhcUserFields_rejects_missing_or_unrecognized_physical_scope()
+    {
+        var objects = new[] { Table("campos", 0), UserField("st", "u_extra") };
+        var onlyCampos = new[]
+        {
+            UserFieldsCoverage(OperationExecutionResult.Succeeded, ContentAvailability.Empty, sourceScope: "dbo.campos")
+        };
+        Assert.False(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
+            objects, onlyCampos, issues: null));
+
+        var ambiguous = new[]
+        {
+            UserFieldsCoverage(OperationExecutionResult.Succeeded, ContentAvailability.Empty, sourceScope: "dbo.campos"),
+            UserFieldsCoverage(OperationExecutionResult.Succeeded, ContentAvailability.Available),
+            new OperationCoverage(
+                KnownOperations.PhcUserFields,
+                KnownOperations.Version,
+                true,
+                OperationExecutionResult.Succeeded,
+                SourceAvailability.Present,
+                ContentAvailability.Available,
+                1,
+                Array.Empty<string>(),
+                new Dictionary<string, string> { ["source"] = "unknown.scope" })
+        };
+        Assert.False(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
+            objects, ambiguous, issues: null));
     }
 
     private static OperationCoverage TablesCoverage(
