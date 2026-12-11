@@ -67,6 +67,14 @@ public static class DashboardSourceCompleteness
             return false;
         }
 
+        var campoDefs = objects.Count(o =>
+            string.Equals(o.Kind, ObjectKind.PhcCampoDefinition, StringComparison.OrdinalIgnoreCase));
+        if (campoDefs > 0)
+        {
+            // Fichas materializadas: fonte presente e utilizável para órfãos.
+            return true;
+        }
+
         var tables = objects
             .Where(o => string.Equals(o.Kind, ObjectKind.Table, StringComparison.OrdinalIgnoreCase))
             .ToList();
@@ -77,37 +85,34 @@ public static class DashboardSourceCompleteness
 
         if (camposTable is null)
         {
-            // Sem dbo.campos na instalação: ausência de fichas é conclusiva (não há fonte).
-            return true;
-        }
-
-        var campoDefs = objects.Count(o =>
-            string.Equals(o.Kind, ObjectKind.PhcCampoDefinition, StringComparison.OrdinalIgnoreCase));
-        if (campoDefs > 0)
-        {
-            return true;
+            // Fonte ausente só é comprovada quando o inventário de tabelas está completo.
+            // Sem cobertura comprovada (ausente/parcial/falhada), não concluir ausência.
+            return TablesInventoryCompleteEnough(coverages);
         }
 
         // Tabela campos existe no inventário mas zero objectos PhcCampoDefinition:
-        // se rowCount>0, a recolha de fichas falhou ou ficou incompleta.
+        // se rowCount>0, a recolha de fichas falhou ou ficou incompleta (fonte não vazia).
         if (TryReadRowCount(camposTable.SummaryJson, out var rows) && rows > 0)
         {
             return false;
         }
 
-        // campos vazio (0 linhas) ou rowCount desconhecido com cobertura OK.
+        // Fonte vazia (0 linhas) ou rowCount desconhecido com cobertura OK.
         return userFieldsCoverage is null || AllowsNegativeConclusion(userFieldsCoverage);
     }
 
+    /// <summary>
+    /// Inventário de tabelas só conta como completo com cobertura comprovada
+    /// (<see cref="OperationExecutionResult.Succeeded"/> / SucceededWithWarnings e conteúdo
+    /// Available/Empty). Ausência de registo de cobertura ≠ recolha completa.
+    /// </summary>
     public static bool TablesInventoryCompleteEnough(
         IEnumerable<OperationCoverage>? coverages)
     {
         var coverage = Find(coverages, KnownOperations.SqlTablesInventory);
         if (coverage is null)
         {
-            // Workspaces antigos sem coverage: permitir alertas 1:1 com confiança reduzida
-            // apenas quando há objectos table (o caller decide).
-            return true;
+            return false;
         }
 
         return AllowsNegativeConclusion(coverage);

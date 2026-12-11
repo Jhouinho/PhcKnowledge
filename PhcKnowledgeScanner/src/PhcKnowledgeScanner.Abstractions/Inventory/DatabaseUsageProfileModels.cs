@@ -31,7 +31,7 @@ public enum ConsistencyAlertSeverity
 }
 
 /// <summary>
-/// Inconsistência heurística (ex.: extensão 1:1 com mais linhas que o pai).
+/// Alerta heurístico (ex.: indício 1:1 por diferença de contagens; órfãos u_*).
 /// </summary>
 public sealed record ConsistencyAlert(
     ConsistencyAlertSeverity Severity,

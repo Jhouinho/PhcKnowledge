@@ -1,3 +1,4 @@
+using PhcKnowledgeScanner.Abstractions.Coverage;
 using PhcKnowledgeScanner.Abstractions.Inventory;
 
 namespace PhcKnowledgeScanner.Tests;
@@ -43,18 +44,34 @@ public class DatabaseUsageProfileAnalyticsTests
     public void Build_alerts_when_fi2_has_more_rows_than_fi()
     {
         var now = DateTimeOffset.UtcNow;
+        var coverages = new[]
+        {
+            new OperationCoverage(
+                KnownOperations.SqlTablesInventory,
+                KnownOperations.Version,
+                true,
+                OperationExecutionResult.Succeeded,
+                SourceAvailability.Present,
+                ContentAvailability.Available,
+                4,
+                Array.Empty<string>())
+        };
         var profile = DatabaseUsageProfileAnalytics.Build(
         [
             Table("fi", 99_032, 250_000, now),
             Table("fi2", 112_152, 50_000, now),
             Table("bo", 100, 10, now),
             Table("bo2", 100, 10, now)
-        ]);
+        ], coverages);
 
         Assert.Contains(profile.ConsistencyAlerts, a =>
             a.ParentTable == "fi"
             && a.ChildTable == "fi2"
-            && a.Severity == ConsistencyAlertSeverity.Error);
+            && a.Severity == ConsistencyAlertSeverity.Warning
+            && a.Code.Contains("rowcount_indication", StringComparison.Ordinal)
+            && a.Detail.Contains("indício", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(profile.ConsistencyAlerts, a =>
+            a.Severity == ConsistencyAlertSeverity.Error);
         Assert.DoesNotContain(profile.ConsistencyAlerts, a => a.ParentTable == "bo" && a.ChildTable == "bo2");
         Assert.Contains("alerta", profile.Headline, StringComparison.OrdinalIgnoreCase);
     }

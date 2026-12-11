@@ -236,15 +236,3 @@ Regras de interpretação:
 - Fingerprint semântico indisponível não prova que duas definições são diferentes; integridade e comparação exacta são dimensões separadas.
 
 Não alterar código, collectors, schemas executáveis, SQLite, migrations ou materialização durante o fecho documental dos contratos. Qualquer implementação posterior exige decisão explícita e actualização da documentação canónica.
-
----
-
-## Scanner Desktop — Dashboard e dimensões de stock (PR #50)
-
-Referência operacional do Desktop (trabalho em `feature/scanner-desktop-health-ux-2026-12-11`, ainda sujeito a merge):
-
-- Não existe página ou módulo chamado **Monitor** no Scanner Desktop; o resumo da captura é o **Dashboard**.
-- A recolha SQL pode materializar `phc.stock_dimensions` a partir de `SX`/`SGC`/`SGT`/`SL`/`ST` (read-only).
-- O Dashboard mostra um aviso textual único (ex.: «Esta instalação usa cores, tamanhos e lotes.») apenas com sinais detectados.
-
-Documento: [PhcKnowledgeScanner/docs/desktop-dashboard-stock-dimensions-2026-12-11.md](PhcKnowledgeScanner/docs/desktop-dashboard-stock-dimensions-2026-12-11.md).

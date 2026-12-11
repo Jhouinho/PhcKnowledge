@@ -9,19 +9,51 @@ public class DashboardCoverageAlertTests
     private static readonly DateTimeOffset Now = DateTimeOffset.UtcNow;
 
     [Fact]
+    public void Tables_inventory_absent_coverage_is_not_complete()
+    {
+        Assert.False(DashboardSourceCompleteness.TablesInventoryCompleteEnough(null));
+        Assert.False(DashboardSourceCompleteness.TablesInventoryCompleteEnough([]));
+    }
+
+    [Fact]
+    public void Tables_inventory_partial_or_failed_is_not_complete()
+    {
+        Assert.False(DashboardSourceCompleteness.TablesInventoryCompleteEnough(
+            [TablesCoverage(OperationExecutionResult.Partial, ContentAvailability.Partial)]));
+        Assert.False(DashboardSourceCompleteness.TablesInventoryCompleteEnough(
+            [TablesCoverage(OperationExecutionResult.Failed, ContentAvailability.Unavailable)]));
+    }
+
+    [Fact]
+    public void Tables_inventory_succeeded_available_is_complete()
+    {
+        Assert.True(DashboardSourceCompleteness.TablesInventoryCompleteEnough(
+            [TablesCoverage(OperationExecutionResult.Succeeded, ContentAvailability.Available)]));
+    }
+
+    [Fact]
+    public void One_to_one_alert_is_inconclusive_when_tables_inventory_coverage_absent()
+    {
+        var profile = DatabaseUsageProfileAnalytics.Build(
+            [Table("fi", 10), Table("fi2", 20)],
+            coverages: null);
+
+        Assert.Contains(profile.ConsistencyAlerts, a =>
+            a.Severity == ConsistencyAlertSeverity.Inconclusive
+            && a.Code.Contains("coverage_incomplete", StringComparison.Ordinal)
+            && a.ParentTable == "fi"
+            && a.ChildTable == "fi2");
+        Assert.DoesNotContain(profile.ConsistencyAlerts, a =>
+            a.Code.Contains("rowcount_indication", StringComparison.Ordinal)
+            || a.Code.Contains("orphan_surplus", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void One_to_one_alert_is_inconclusive_when_tables_inventory_partial()
     {
         var coverages = new[]
         {
-            new OperationCoverage(
-                KnownOperations.SqlTablesInventory,
-                KnownOperations.Version,
-                true,
-                OperationExecutionResult.Partial,
-                SourceAvailability.Present,
-                ContentAvailability.Partial,
-                2,
-                Array.Empty<string>())
+            TablesCoverage(OperationExecutionResult.Partial, ContentAvailability.Partial, observedCount: 2)
         };
 
         var profile = DatabaseUsageProfileAnalytics.Build(
@@ -32,26 +64,104 @@ public class DashboardCoverageAlertTests
             a.Severity == ConsistencyAlertSeverity.Inconclusive
             && a.Code.Contains("coverage_incomplete", StringComparison.Ordinal));
         Assert.DoesNotContain(profile.ConsistencyAlerts, a =>
-            a.Severity == ConsistencyAlertSeverity.Error
-            && a.Code.Contains("orphan_surplus", StringComparison.Ordinal));
+            a.Severity == ConsistencyAlertSeverity.Error);
+        Assert.DoesNotContain(profile.ConsistencyAlerts, a =>
+            a.Code.Contains("rowcount_indication", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void One_to_one_rowcount_diff_is_warning_indication_not_proven_orphans()
+    {
+        var coverages = new[]
+        {
+            TablesCoverage(OperationExecutionResult.Succeeded, ContentAvailability.Available, observedCount: 2)
+        };
+
+        var profile = DatabaseUsageProfileAnalytics.Build(
+            [Table("fi", 99_032), Table("fi2", 112_152), Table("bo", 100), Table("bo2", 100)],
+            coverages);
+
+        Assert.Contains(profile.ConsistencyAlerts, a =>
+            a.ParentTable == "fi"
+            && a.ChildTable == "fi2"
+            && a.Severity == ConsistencyAlertSeverity.Warning
+            && a.Code.Contains("rowcount_indication", StringComparison.Ordinal)
+            && a.Detail.Contains("indício", StringComparison.OrdinalIgnoreCase)
+            && a.Detail.Contains("não prova órfãos", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(profile.ConsistencyAlerts, a =>
+            a.Severity == ConsistencyAlertSeverity.Error);
+        Assert.DoesNotContain(profile.ConsistencyAlerts, a =>
+            a.ParentTable == "bo" && a.ChildTable == "bo2");
     }
 
     [Fact]
     public void One_to_one_uses_dbo_when_homonym_exists_in_other_schema()
     {
+        var coverages = new[]
+        {
+            TablesCoverage(OperationExecutionResult.Succeeded, ContentAvailability.Available, observedCount: 4)
+        };
+
         var profile = DatabaseUsageProfileAnalytics.Build(
         [
             Table("fi", 10, schema: "dbo"),
             Table("fi2", 20, schema: "dbo"),
             Table("fi", 1_000_000, schema: "archive"),
             Table("fi2", 1, schema: "archive")
-        ]);
+        ], coverages);
 
         Assert.Contains(profile.ConsistencyAlerts, a =>
             a.ParentTable == "fi"
             && a.ChildTable == "fi2"
             && a.ParentRows == 10
-            && a.ChildRows == 20);
+            && a.ChildRows == 20
+            && a.Severity == ConsistencyAlertSeverity.Warning);
+    }
+
+    [Fact]
+    public void Campos_absent_with_incomplete_tables_inventory_is_not_proven()
+    {
+        var objects = new[] { UserField("st", "u_extra") };
+
+        Assert.False(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
+            objects, coverages: null, issues: null));
+        Assert.False(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
+            objects,
+            [TablesCoverage(OperationExecutionResult.Partial, ContentAvailability.Partial)],
+            issues: null));
+        Assert.False(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
+            objects,
+            [TablesCoverage(OperationExecutionResult.Failed, ContentAvailability.Unavailable)],
+            issues: null));
+
+        var profile = DatabaseUsageProfileAnalytics.Build(objects, coverages: null);
+
+        Assert.Contains(profile.ConsistencyAlerts, a =>
+            a.Code == "user_fields.physical_without_campos.coverage_incomplete"
+            && a.Severity == ConsistencyAlertSeverity.Inconclusive);
+        Assert.DoesNotContain(profile.ConsistencyAlerts, a =>
+            a.Code == "user_fields.physical_without_campos");
+    }
+
+    [Fact]
+    public void Campos_proven_absent_with_complete_tables_inventory_allows_orphan_conclusion()
+    {
+        var coverages = new[]
+        {
+            TablesCoverage(OperationExecutionResult.Succeeded, ContentAvailability.Available, observedCount: 1)
+        };
+        var objects = new[] { Table("st", 10), UserField("st", "u_extra") };
+
+        Assert.True(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
+            objects, coverages, issues: null));
+
+        var profile = DatabaseUsageProfileAnalytics.Build(objects, coverages);
+
+        Assert.Contains(profile.ConsistencyAlerts, a =>
+            a.Code == "user_fields.physical_without_campos"
+            && a.Severity == ConsistencyAlertSeverity.Warning);
+        Assert.DoesNotContain(profile.ConsistencyAlerts, a =>
+            a.Code == "user_fields.physical_without_campos.coverage_incomplete");
     }
 
     [Fact]
@@ -112,6 +222,20 @@ public class DashboardCoverageAlertTests
             && m.RowCount == 300);
         Assert.Contains(profile.TopByRows, t => t.Table == "bi" && t.RowCount == 200);
     }
+
+    private static OperationCoverage TablesCoverage(
+        OperationExecutionResult result,
+        ContentAvailability content,
+        int observedCount = 1) =>
+        new(
+            KnownOperations.SqlTablesInventory,
+            KnownOperations.Version,
+            true,
+            result,
+            SourceAvailability.Present,
+            content,
+            observedCount,
+            Array.Empty<string>());
 
     private static TechnicalObjectRecord Table(string name, long rows, string schema = "dbo") =>
         new(

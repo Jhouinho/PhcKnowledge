@@ -31,7 +31,8 @@ public static class DatabaseUsageProfileAnalytics
 
     /// <summary>
     /// Extensões 1:1 oficiais (<c>dbo.rel</c>): filho.stamp = pai.stamp.
-    /// Mais linhas no filho do que no pai ⇒ órfãos / inconsistência.
+    /// Diferença de contagens (filho &gt; pai) é apenas indício — não prova órfãos
+    /// sem validação efectiva da correspondência.
     /// </summary>
     private static readonly (string Parent, string Child, string JoinHint)[] OneToOneExtensions =
     [
@@ -245,11 +246,12 @@ public static class DatabaseUsageProfileAnalytics
                 else
                 {
                     alerts.Add(new ConsistencyAlert(
-                        ConsistencyAlertSeverity.Error,
-                        $"1to1.{parent}.{child}.orphan_surplus",
-                        $"Mais linhas em {childLabel} do que em {parentLabel}",
+                        ConsistencyAlertSeverity.Warning,
+                        $"1to1.{parent}.{child}.rowcount_indication",
+                        $"Indício 1:1 — mais linhas em {childLabel} do que em {parentLabel}",
                         $"Esperado 1:1 ({join}). {childLabel} tem {c.RowCount:N0} linhas e {parentLabel} tem {p.RowCount:N0} " +
-                        $"(+{extra:N0} no filho). Indício de órfãos ou inconsistência de dados.",
+                        $"(+{extra:N0} no filho). Diferença de contagens é apenas um indício; " +
+                        "não prova órfãos sem validação efectiva da correspondência.",
                         parentLabel,
                         childLabel,
                         p.RowCount,
