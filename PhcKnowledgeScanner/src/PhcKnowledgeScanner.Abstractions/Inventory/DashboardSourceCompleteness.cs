@@ -93,8 +93,11 @@ public static class DashboardSourceCompleteness
 
         if (userFieldsCoverages.Count > 0)
         {
-            if (camposCoverages.Count != 1 || physicalCoverages.Count != 1)
+            if (camposCoverages.Count != 1
+                || physicalCoverages.Count != 1
+                || camposCoverages.Count + physicalCoverages.Count != userFieldsCoverages.Count)
             {
+                // Cobertura adicional com scope desconhecido também é ambígua.
                 return false;
             }
 
@@ -138,33 +141,10 @@ public static class DashboardSourceCompleteness
             return true;
         }
 
-        // Sem registo PhcUserFields: não promover algumas fichas materializadas a completude.
-        // Distinguir fonte ausente, fonte vazia e evidência insuficiente.
-        if (campoDefs > 0)
-        {
-            return false;
-        }
-
-        if (camposTable is null)
-        {
-            // Fonte ausente só com inventário de tabelas completo.
-            return TablesInventoryCompleteEnough(coverages);
-        }
-
-        if (!TryReadRowCount(camposTable.SummaryJson, out var rows))
-        {
-            // rowCount desconhecido sem cobertura ⇒ insuficiente.
-            return false;
-        }
-
-        if (rows > 0)
-        {
-            // Fonte com linhas, sem fichas e sem cobertura ⇒ incompleta.
-            return false;
-        }
-
-        // Fonte comprovadamente vazia (0 linhas no inventário).
-        return true;
+        // Sem ambas as coberturas não existe prova de que sys.columns foi
+        // integralmente consultado. Mesmo dbo.campos ausente/vazia não permite
+        // concluir sobre colunas físicas u_* sem essa recolha.
+        return false;
     }
 
     /// <summary>
