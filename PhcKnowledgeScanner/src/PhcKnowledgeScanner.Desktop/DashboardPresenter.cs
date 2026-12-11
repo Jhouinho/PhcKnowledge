@@ -223,72 +223,30 @@ internal static class DashboardPresenter
         }
 
         host.Children.Clear();
-        foreach (var indicator in new[] { profile.Colors, profile.Sizes, profile.Lots })
+        var notice = profile.UsageNotice;
+        if (string.IsNullOrWhiteSpace(notice))
         {
-            host.Children.Add(DimensionChip(indicator));
+            return;
         }
+
+        var evidence = string.Join(
+            " · ",
+            new[] { profile.Colors, profile.Sizes, profile.Lots }
+                .Where(i => i.State == StockDimensionState.Used)
+                .Select(i => i.Evidence)
+                .Where(e => !string.IsNullOrWhiteSpace(e)));
 
         host.Children.Add(new TextBlock
         {
-            Text = profile.SourceNote,
-            Foreground = Muted,
-            FontSize = 11,
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 8, 0, 0),
-            MaxWidth = 720
-        });
-    }
-
-    private static UIElement DimensionChip(StockDimensionIndicator indicator)
-    {
-        var (fg, bg, border) = DimensionStyle(indicator.State);
-        var value = StockDimensionAnalytics.FormatState(indicator.State);
-        var tip = indicator.Evidence;
-        if (indicator.RequiresRecollection)
-        {
-            tip += " Nova recolha recomendada.";
-        }
-
-        var stack = new StackPanel { Orientation = Orientation.Horizontal };
-        stack.Children.Add(new TextBlock
-        {
-            Text = indicator.Label,
-            Foreground = Muted,
-            FontSize = 12,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 8, 0)
-        });
-        stack.Children.Add(new TextBlock
-        {
-            Text = value,
-            Foreground = fg,
-            FontWeight = FontWeights.SemiBold,
+            Text = notice,
+            Foreground = SoftOrMuted(),
             FontSize = 13,
-            VerticalAlignment = VerticalAlignment.Center
+            FontWeight = FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 0),
+            ToolTip = string.IsNullOrWhiteSpace(evidence) ? profile.SourceNote : evidence
         });
-
-        var chip = new Border
-        {
-            Background = bg,
-            BorderBrush = border,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(12, 7, 12, 7),
-            Margin = new Thickness(0, 0, 8, 8),
-            Child = stack,
-            ToolTip = tip
-        };
-        return chip;
     }
-
-    private static (Brush Fg, Brush Bg, Brush Border) DimensionStyle(StockDimensionState state) =>
-        state switch
-        {
-            StockDimensionState.Used => (Ok, Brush("#1A2A20"), Brush("#2F5A40")),
-            StockDimensionState.NotUsed => (Muted, Brush("#1A222C"), Brush("#2B3542")),
-            StockDimensionState.Absent => (Muted, Brush("#181C22"), Brush("#2B3542")),
-            _ => (Warn, Brush("#2A2414"), Brush("#5A4A2F"))
-        };
 
     private static void RenderTopColumns(Panel host, IReadOnlyList<TableColumnLoadItem> rows)
     {

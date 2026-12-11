@@ -27,15 +27,13 @@ public class StockDimensionAnalyticsTests
             }),
             Now);
 
-        // Fallback would say colors Used via SGC, but probe NotUsed for sizes must win.
         var sgc = Table("sgc", 50);
         var profile = StockDimensionAnalytics.Build([probe, sgc]);
 
         Assert.Equal(StockDimensionState.Used, profile.Colors.State);
         Assert.Equal(StockDimensionState.NotUsed, profile.Sizes.State);
         Assert.Equal(StockDimensionState.Used, profile.Lots.State);
-        Assert.False(profile.Colors.RequiresRecollection);
-        Assert.Contains("probe", profile.SourceNote, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Esta instalação usa cores e lotes.", profile.UsageNotice);
     }
 
     [Fact]
@@ -52,9 +50,8 @@ public class StockDimensionAnalyticsTests
 
         Assert.Equal(StockDimensionState.Used, profile.Colors.State);
         Assert.Equal(StockDimensionState.NotUsed, profile.Sizes.State);
-        Assert.True(profile.Sizes.RequiresRecollection);
         Assert.Equal(StockDimensionState.Unknown, profile.Lots.State);
-        Assert.True(profile.Lots.RequiresRecollection);
+        Assert.Equal("Esta instalação usa cores.", profile.UsageNotice);
     }
 
     [Fact]
@@ -65,15 +62,49 @@ public class StockDimensionAnalyticsTests
         Assert.Equal(StockDimensionState.Absent, profile.Colors.State);
         Assert.Equal(StockDimensionState.Absent, profile.Sizes.State);
         Assert.Equal(StockDimensionState.Absent, profile.Lots.State);
+        Assert.Null(profile.UsageNotice);
     }
 
-    [Fact]
-    public void FormatState_maps_ui_labels()
+    [Theory]
+    [InlineData(true, false, false, "Esta instalação usa cores.")]
+    [InlineData(false, true, false, "Esta instalação usa tamanhos.")]
+    [InlineData(false, false, true, "Esta instalação usa lotes.")]
+    [InlineData(true, true, false, "Esta instalação usa cores e tamanhos.")]
+    [InlineData(true, false, true, "Esta instalação usa cores e lotes.")]
+    [InlineData(false, true, true, "Esta instalação usa tamanhos e lotes.")]
+    [InlineData(true, true, true, "Esta instalação usa cores, tamanhos e lotes.")]
+    [InlineData(false, false, false, null)]
+    public void FormatUsageNotice_joins_used_signals_equally(
+        bool colors,
+        bool sizes,
+        bool lots,
+        string? expected)
     {
-        Assert.Equal("Sim", StockDimensionAnalytics.FormatState(StockDimensionState.Used));
-        Assert.Equal("Não", StockDimensionAnalytics.FormatState(StockDimensionState.NotUsed));
-        Assert.Equal("N/D", StockDimensionAnalytics.FormatState(StockDimensionState.Absent));
-        Assert.Equal("?", StockDimensionAnalytics.FormatState(StockDimensionState.Unknown));
+        var profile = ProbeProfile(colors, sizes, lots);
+        Assert.Equal(expected, StockDimensionAnalytics.FormatUsageNotice(profile));
+        Assert.Equal(expected, profile.UsageNotice);
+    }
+
+    private static StockDimensionProfile ProbeProfile(bool colors, bool sizes, bool lots)
+    {
+        static string State(bool used) => used ? "used" : "not_used";
+        var probe = new TechnicalObjectRecord(
+            StockDimensionAnalytics.ObjectId,
+            ObjectKind.PhcStockDimensions,
+            "stock_dimensions",
+            "dbo",
+            null,
+            "sql.server.structure",
+            null,
+            JsonSerializer.Serialize(new
+            {
+                sourceNote = "probe",
+                colors = new { state = State(colors), evidence = "c" },
+                sizes = new { state = State(sizes), evidence = "s" },
+                lots = new { state = State(lots), evidence = "l" }
+            }),
+            Now);
+        return StockDimensionAnalytics.Build([probe]);
     }
 
     private static TechnicalObjectRecord Table(string name, long rowCount) =>

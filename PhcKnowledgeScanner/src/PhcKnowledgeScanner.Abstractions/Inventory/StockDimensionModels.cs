@@ -29,4 +29,10 @@ public sealed record StockDimensionProfile(
     StockDimensionIndicator Colors,
     StockDimensionIndicator Sizes,
     StockDimensionIndicator Lots,
-    string SourceNote);
+    string SourceNote)
+{
+    /// <summary>
+    /// Frase única para o dashboard (só sinais <see cref="StockDimensionState.Used"/>), ou <c>null</c> se nenhum.
+    /// </summary>
+    public string? UsageNotice => StockDimensionAnalytics.FormatUsageNotice(this);
+}

@@ -224,4 +224,42 @@ public static class StockDimensionAnalytics
         StockDimensionState.Absent => "N/D",
         _ => "?"
     };
+
+    /// <summary>
+    /// Junta cores, tamanhos e lotes detectados numa frase (pt-PT).
+    /// Exemplos: «Esta instalação usa cores e tamanhos.» / «… cores, tamanhos e lotes.»
+    /// Devolve <c>null</c> quando nenhum sinal está em <see cref="StockDimensionState.Used"/>.
+    /// </summary>
+    public static string? FormatUsageNotice(StockDimensionProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+
+        var parts = new List<string>(3);
+        if (profile.Colors.State == StockDimensionState.Used)
+        {
+            parts.Add("cores");
+        }
+
+        if (profile.Sizes.State == StockDimensionState.Used)
+        {
+            parts.Add("tamanhos");
+        }
+
+        if (profile.Lots.State == StockDimensionState.Used)
+        {
+            parts.Add("lotes");
+        }
+
+        if (parts.Count == 0)
+        {
+            return null;
+        }
+
+        return parts.Count switch
+        {
+            1 => $"Esta instalação usa {parts[0]}.",
+            2 => $"Esta instalação usa {parts[0]} e {parts[1]}.",
+            _ => $"Esta instalação usa {parts[0]}, {parts[1]} e {parts[2]}."
+        };
+    }
 }
