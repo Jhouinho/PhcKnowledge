@@ -164,16 +164,134 @@ public class DashboardCoverageAlertTests
             a.Code == "user_fields.physical_without_campos.coverage_incomplete");
     }
 
+    [Theory]
+    [InlineData(OperationExecutionResult.Succeeded, ContentAvailability.Available, true)]
+    [InlineData(OperationExecutionResult.Succeeded, ContentAvailability.Empty, true)]
+    [InlineData(OperationExecutionResult.Succeeded, ContentAvailability.Partial, false)]
+    [InlineData(OperationExecutionResult.Succeeded, ContentAvailability.Unavailable, false)]
+    [InlineData(OperationExecutionResult.SucceededWithWarnings, ContentAvailability.Available, true)]
+    [InlineData(OperationExecutionResult.SucceededWithWarnings, ContentAvailability.Partial, false)]
+    [InlineData(OperationExecutionResult.Failed, ContentAvailability.Available, false)]
+    [InlineData(OperationExecutionResult.Partial, ContentAvailability.Available, false)]
+    [InlineData(OperationExecutionResult.Skipped, ContentAvailability.Available, false)]
+    [InlineData(OperationExecutionResult.NotAttempted, ContentAvailability.Available, false)]
+    public void PhcUserFields_coverage_matrix_gates_orphan_conclusion(
+        OperationExecutionResult result,
+        ContentAvailability content,
+        bool expectedComplete)
+    {
+        var objects = new[]
+        {
+            Table("campos", 2),
+            Campo("st", "cor"),
+            UserField("st", "u_cor"),
+            UserField("st", "u_extra")
+        };
+        var coverages = new[] { UserFieldsCoverage(result, content, observedCount: 3) };
+
+        Assert.Equal(
+            expectedComplete,
+            DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
+                objects, coverages, issues: null));
+
+        var profile = DatabaseUsageProfileAnalytics.Build(objects, coverages);
+        if (expectedComplete)
+        {
+            Assert.Contains(profile.ConsistencyAlerts, a =>
+                a.Code == "user_fields.physical_without_campos"
+                && a.Severity == ConsistencyAlertSeverity.Warning);
+            Assert.DoesNotContain(profile.ConsistencyAlerts, a =>
+                a.Code == "user_fields.physical_without_campos.coverage_incomplete");
+        }
+        else
+        {
+            Assert.Contains(profile.ConsistencyAlerts, a =>
+                a.Code == "user_fields.physical_without_campos.coverage_incomplete"
+                && a.Severity == ConsistencyAlertSeverity.Inconclusive);
+            Assert.DoesNotContain(profile.ConsistencyAlerts, a =>
+                a.Code == "user_fields.physical_without_campos");
+        }
+    }
+
+    [Fact]
+    public void Campo_definitions_with_partial_user_fields_coverage_are_incomplete()
+    {
+        var objects = new[] { Campo("st", "cor"), UserField("st", "u_extra") };
+        var coverages = new[]
+        {
+            UserFieldsCoverage(OperationExecutionResult.Succeeded, ContentAvailability.Partial)
+        };
+
+        Assert.False(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
+            objects, coverages, issues: null));
+    }
+
+    [Fact]
+    public void Campo_definitions_with_unavailable_user_fields_coverage_are_incomplete()
+    {
+        var objects = new[] { Campo("st", "cor"), UserField("st", "u_extra") };
+        var coverages = new[]
+        {
+            UserFieldsCoverage(OperationExecutionResult.Succeeded, ContentAvailability.Unavailable)
+        };
+
+        Assert.False(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
+            objects, coverages, issues: null));
+    }
+
+    [Fact]
+    public void Campo_definitions_without_user_fields_coverage_are_incomplete()
+    {
+        var objects = new[] { Campo("st", "cor"), UserField("st", "u_extra") };
+
+        Assert.False(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
+            objects, coverages: null, issues: null));
+
+        var profile = DatabaseUsageProfileAnalytics.Build(objects, coverages: null);
+        Assert.Contains(profile.ConsistencyAlerts, a =>
+            a.Code == "user_fields.physical_without_campos.coverage_incomplete"
+            && a.Severity == ConsistencyAlertSeverity.Inconclusive);
+        Assert.DoesNotContain(profile.ConsistencyAlerts, a =>
+            a.Code == "user_fields.physical_without_campos");
+    }
+
+    [Fact]
+    public void Campos_proven_empty_via_inventory_allows_orphan_conclusion()
+    {
+        var objects = new[]
+        {
+            Table("campos", 0),
+            Table("st", 10),
+            UserField("st", "u_extra")
+        };
+
+        Assert.True(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
+            objects, coverages: null, issues: null));
+
+        var profile = DatabaseUsageProfileAnalytics.Build(objects, coverages: null);
+        Assert.Contains(profile.ConsistencyAlerts, a =>
+            a.Code == "user_fields.physical_without_campos"
+            && a.Severity == ConsistencyAlertSeverity.Warning);
+    }
+
     [Fact]
     public void Orphan_u_alert_inconclusive_when_campos_table_has_rows_but_no_definitions()
     {
+        var coverages = new[]
+        {
+            UserFieldsCoverage(OperationExecutionResult.Succeeded, ContentAvailability.Available)
+        };
         var profile = DatabaseUsageProfileAnalytics.Build(
         [
             Table("campos", 50),
             Table("st", 10),
             UserField("st", "u_extra")
-        ]);
+        ], coverages);
 
+        Assert.False(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
+            [Table("campos", 50), Table("st", 10), UserField("st", "u_extra")],
+            coverages,
+            issues: null));
         Assert.Contains(profile.ConsistencyAlerts, a =>
             a.Code == "user_fields.physical_without_campos.coverage_incomplete"
             && a.Severity == ConsistencyAlertSeverity.Inconclusive);
@@ -196,11 +314,19 @@ public class DashboardCoverageAlertTests
                 KnownOperations.PhcUserFields)
         };
 
+        var coverages = new[]
+        {
+            UserFieldsCoverage(OperationExecutionResult.Succeeded, ContentAvailability.Available)
+        };
         var profile = DatabaseUsageProfileAnalytics.Build(
             [UserField("st", "u_extra"), Campo("st", "cor")],
-            coverages: null,
+            coverages,
             issues);
 
+        Assert.False(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
+            [UserField("st", "u_extra"), Campo("st", "cor")],
+            coverages,
+            issues));
         Assert.Contains(profile.ConsistencyAlerts, a =>
             a.Severity == ConsistencyAlertSeverity.Inconclusive
             && a.Code.Contains("coverage_incomplete", StringComparison.Ordinal));
@@ -229,6 +355,20 @@ public class DashboardCoverageAlertTests
         int observedCount = 1) =>
         new(
             KnownOperations.SqlTablesInventory,
+            KnownOperations.Version,
+            true,
+            result,
+            SourceAvailability.Present,
+            content,
+            observedCount,
+            Array.Empty<string>());
+
+    private static OperationCoverage UserFieldsCoverage(
+        OperationExecutionResult result,
+        ContentAvailability content,
+        int observedCount = 1) =>
+        new(
+            KnownOperations.PhcUserFields,
             KnownOperations.Version,
             true,
             result,

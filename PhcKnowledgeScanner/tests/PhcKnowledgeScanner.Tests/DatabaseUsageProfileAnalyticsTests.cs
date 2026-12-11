@@ -101,6 +101,7 @@ public class DatabaseUsageProfileAnalyticsTests
     public void Build_alerts_when_physical_u_column_missing_from_campos()
     {
         var now = DateTimeOffset.UtcNow;
+        var coverages = new[] { CompleteUserFieldsCoverage(observedCount: 4) };
         var profile = DatabaseUsageProfileAnalytics.Build(
         [
             Table("st", 100, 10, now),
@@ -108,7 +109,7 @@ public class DatabaseUsageProfileAnalyticsTests
             UserField("st", "u_cor", now),
             UserField("st", "u_extra", now),
             UserField("cl", "u_fantasma", now)
-        ]);
+        ], coverages);
 
         Assert.Contains(profile.ConsistencyAlerts, a =>
             a.Code == "user_fields.physical_without_campos"
@@ -124,6 +125,7 @@ public class DatabaseUsageProfileAnalyticsTests
     public void Build_does_not_alert_when_all_physical_u_columns_are_in_campos()
     {
         var now = DateTimeOffset.UtcNow;
+        var coverages = new[] { CompleteUserFieldsCoverage(observedCount: 5) };
         var profile = DatabaseUsageProfileAnalytics.Build(
         [
             Campo("st", "cor", "1 — Só Tabela", now),
@@ -131,24 +133,40 @@ public class DatabaseUsageProfileAnalyticsTests
             Campo("st", "calc", "2 — Virtual", now),
             UserField("st", "u_cor", now),
             UserField("cl", "u_obs", now)
-        ]);
+        ], coverages);
 
         Assert.DoesNotContain(profile.ConsistencyAlerts, a => a.Code == "user_fields.physical_without_campos");
+        Assert.DoesNotContain(profile.ConsistencyAlerts, a =>
+            a.Code == "user_fields.physical_without_campos.coverage_incomplete");
     }
 
     [Fact]
     public void Build_ignores_backup_table_user_fields_in_orphan_alert()
     {
         var now = DateTimeOffset.UtcNow;
+        var coverages = new[] { CompleteUserFieldsCoverage(observedCount: 3) };
         var profile = DatabaseUsageProfileAnalytics.Build(
         [
             Campo("bo", "x", "1 — Só Tabela", now),
             UserField("bo", "u_x", now),
             UserField("BackUpbo300003", "u_lixo", now)
-        ]);
+        ], coverages);
 
         Assert.DoesNotContain(profile.ConsistencyAlerts, a => a.Code == "user_fields.physical_without_campos");
+        Assert.DoesNotContain(profile.ConsistencyAlerts, a =>
+            a.Code == "user_fields.physical_without_campos.coverage_incomplete");
     }
+
+    private static OperationCoverage CompleteUserFieldsCoverage(int observedCount = 1) =>
+        new(
+            KnownOperations.PhcUserFields,
+            KnownOperations.Version,
+            true,
+            OperationExecutionResult.Succeeded,
+            SourceAvailability.Present,
+            ContentAvailability.Available,
+            observedCount,
+            Array.Empty<string>());
 
     private static TechnicalObjectRecord Table(string name, long rows, long sizeKb, DateTimeOffset now) =>
         new(

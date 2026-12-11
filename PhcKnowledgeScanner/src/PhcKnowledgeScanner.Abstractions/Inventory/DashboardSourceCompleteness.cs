@@ -40,25 +40,18 @@ public static class DashboardSourceCompleteness
     }
 
     /// <summary>
-    /// <c>dbo.campos</c> e colunas u_* partilham <see cref="KnownOperations.PhcUserFields"/>,
-    /// mas a cobertura final pode reflectir só a segunda passagem. Complementa com issues
-    /// e presença do inventário de tabelas.
+    /// <c>dbo.campos</c> e colunas u_* partilham <see cref="KnownOperations.PhcUserFields"/>.
+    /// Conclusões negativas (órfãos u_*) só com cobertura comprovada
+    /// (Succeeded/SucceededWithWarnings + Available/Empty), ou com evidência
+    /// independente de fonte ausente/vazia via inventário de tabelas.
+    /// Fichas <see cref="ObjectKind.PhcCampoDefinition"/> materializadas não
+    /// provam, por si só, completude da recolha.
     /// </summary>
     public static bool CamposSourceCompleteEnoughForOrphanConclusion(
         IEnumerable<TechnicalObjectRecord> objects,
         IEnumerable<OperationCoverage>? coverages,
         IEnumerable<CollectionIssue>? issues)
     {
-        var userFieldsCoverage = Find(coverages, KnownOperations.PhcUserFields);
-        if (userFieldsCoverage is not null
-            && userFieldsCoverage.Result is OperationExecutionResult.Failed
-                or OperationExecutionResult.Partial
-                or OperationExecutionResult.Skipped
-                or OperationExecutionResult.NotAttempted)
-        {
-            return false;
-        }
-
         if (issues is not null
             && issues.Any(i =>
                 string.Equals(i.Code, "phc.campos", StringComparison.OrdinalIgnoreCase)
@@ -67,38 +60,66 @@ public static class DashboardSourceCompleteness
             return false;
         }
 
-        var campoDefs = objects.Count(o =>
+        var list = objects as IList<TechnicalObjectRecord> ?? objects.ToList();
+        var campoDefs = list.Count(o =>
             string.Equals(o.Kind, ObjectKind.PhcCampoDefinition, StringComparison.OrdinalIgnoreCase));
-        if (campoDefs > 0)
+
+        var camposTable = list
+            .Where(o => string.Equals(o.Kind, ObjectKind.Table, StringComparison.OrdinalIgnoreCase))
+            .FirstOrDefault(t =>
+                TableIdentity.TryFromRecord(t, out var schema, out var name)
+                && schema.Equals(TableIdentity.DefaultSchema, StringComparison.OrdinalIgnoreCase)
+                && name.Equals("campos", StringComparison.OrdinalIgnoreCase));
+
+        var userFieldsCoverage = Find(coverages, KnownOperations.PhcUserFields);
+        if (userFieldsCoverage is not null)
         {
-            // Fichas materializadas: fonte presente e utilizável para órfãos.
+            // Exigir cumulativamente Result + ContentAvailability.
+            if (!AllowsNegativeConclusion(userFieldsCoverage))
+            {
+                return false;
+            }
+
+            // Cobertura PhcUserFields comprovada; ainda rejeitar inconsistência de materialização:
+            // tabela com linhas mas zero fichas ⇒ recolha incompleta (fonte não vazia).
+            if (camposTable is not null
+                && campoDefs == 0
+                && TryReadRowCount(camposTable.SummaryJson, out var coveredRows)
+                && coveredRows > 0)
+            {
+                return false;
+            }
+
             return true;
         }
 
-        var tables = objects
-            .Where(o => string.Equals(o.Kind, ObjectKind.Table, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        var camposTable = tables.FirstOrDefault(t =>
-            TableIdentity.TryFromRecord(t, out var schema, out var name)
-            && schema.Equals(TableIdentity.DefaultSchema, StringComparison.OrdinalIgnoreCase)
-            && name.Equals("campos", StringComparison.OrdinalIgnoreCase));
-
-        if (camposTable is null)
-        {
-            // Fonte ausente só é comprovada quando o inventário de tabelas está completo.
-            // Sem cobertura comprovada (ausente/parcial/falhada), não concluir ausência.
-            return TablesInventoryCompleteEnough(coverages);
-        }
-
-        // Tabela campos existe no inventário mas zero objectos PhcCampoDefinition:
-        // se rowCount>0, a recolha de fichas falhou ou ficou incompleta (fonte não vazia).
-        if (TryReadRowCount(camposTable.SummaryJson, out var rows) && rows > 0)
+        // Sem registo PhcUserFields: não promover algumas fichas materializadas a completude.
+        // Distinguir fonte ausente, fonte vazia e evidência insuficiente.
+        if (campoDefs > 0)
         {
             return false;
         }
 
-        // Fonte vazia (0 linhas) ou rowCount desconhecido com cobertura OK.
-        return userFieldsCoverage is null || AllowsNegativeConclusion(userFieldsCoverage);
+        if (camposTable is null)
+        {
+            // Fonte ausente só com inventário de tabelas completo.
+            return TablesInventoryCompleteEnough(coverages);
+        }
+
+        if (!TryReadRowCount(camposTable.SummaryJson, out var rows))
+        {
+            // rowCount desconhecido sem cobertura ⇒ insuficiente.
+            return false;
+        }
+
+        if (rows > 0)
+        {
+            // Fonte com linhas, sem fichas e sem cobertura ⇒ incompleta.
+            return false;
+        }
+
+        // Fonte comprovadamente vazia (0 linhas no inventário).
+        return true;
     }
 
     /// <summary>
