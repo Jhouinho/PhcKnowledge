@@ -258,8 +258,12 @@ public sealed class SqlServerStructureCollector : ICollector
                     var classification = TableInventoryClassification.Classify(isMsShipped, name);
                     counts[classification] = counts.GetValueOrDefault(classification) + 1;
 
+                    // dbo.dic lista nomes sem schema (PHC standard em dbo).
+                    // Não marcar tabelas noutros esquemas como "fora do dic" por homónimos.
                     bool? inDic = null;
-                    if (hasDic && !isMsShipped)
+                    if (hasDic
+                        && !isMsShipped
+                        && schema.Equals(TableIdentity.DefaultSchema, StringComparison.OrdinalIgnoreCase))
                     {
                         inDic = dicTables.Contains(name);
                         if (inDic == false)

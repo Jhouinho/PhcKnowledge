@@ -184,6 +184,24 @@ public class DatabaseHealthAnalyticsTests
             j => j.Reason.Contains("catálogo PHC oficial embutido", StringComparison.OrdinalIgnoreCase));
     }
 
+    [Fact]
+    public void Non_dbo_homonym_without_dic_flag_is_not_marked_missing_from_dictionary()
+    {
+        // Simula o collector: só dbo é cruzado com dbo.dic; archive.bo fica inDic=null.
+        var now = DateTimeOffset.UtcNow;
+        var report = DatabaseHealthAnalytics.Build(
+        [
+            Table("dbo", "bo", columnCount: 40, userFields: 0, sizeKb: 1_000, now, inDic: true),
+            Table("archive", "bo", columnCount: 40, userFields: 0, sizeKb: 9_000, now, inDic: null),
+            Table("dbo", "zzleftover", columnCount: 5, userFields: 0, sizeKb: 100, now, inDic: false)
+        ]);
+
+        Assert.DoesNotContain(report.JunkCandidates, j =>
+            j.Schema.Equals("archive", StringComparison.OrdinalIgnoreCase)
+            && j.Table.Equals("bo", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(report.JunkCandidates, j => j.Table == "zzleftover");
+    }
+
     [Theory]
     [InlineData("sx", false, null)]
     [InlineData("te", false, null)]
