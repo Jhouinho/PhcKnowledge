@@ -71,17 +71,62 @@ public static class DashboardSourceCompleteness
                 && schema.Equals(TableIdentity.DefaultSchema, StringComparison.OrdinalIgnoreCase)
                 && name.Equals("campos", StringComparison.OrdinalIgnoreCase));
 
-        var userFieldsCoverage = Find(coverages, KnownOperations.PhcUserFields);
-        if (userFieldsCoverage is not null)
+        var userFieldsCoverages = coverages?
+            .Where(c => string.Equals(
+                c.OperationId,
+                KnownOperations.PhcUserFields,
+                StringComparison.OrdinalIgnoreCase))
+            .ToList() ?? [];
+
+        // O collector publica duas entradas com o mesmo OperationId:
+        // scope= dbo.campos (definições PHC) e scope ausente (sys.columns / u_*).
+        // Não escolher a primeira: ambas têm de estar presentes e ser avaliadas.
+        var camposCoverages = userFieldsCoverages
+            .Where(c => c.Scope is not null
+                && c.Scope.TryGetValue("source", out var source)
+                && string.Equals(source, "dbo.campos", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        var physicalCoverages = userFieldsCoverages
+            .Where(c => c.Scope is null
+                || !c.Scope.ContainsKey("source"))
+            .ToList();
+
+        if (userFieldsCoverages.Count > 0)
         {
-            // Exigir cumulativamente Result + ContentAvailability.
-            if (!AllowsNegativeConclusion(userFieldsCoverage))
+            if (camposCoverages.Count != 1 || physicalCoverages.Count != 1)
             {
                 return false;
             }
 
-            // Cobertura PhcUserFields comprovada; ainda rejeitar inconsistência de materialização:
-            // tabela com linhas mas zero fichas ⇒ recolha incompleta (fonte não vazia).
+            var camposCoverage = camposCoverages[0];
+            var physicalCoverage = physicalCoverages[0];
+
+            // A recolha das colunas físicas é sempre necessária para avaliar u_*.
+            if (!AllowsNegativeConclusion(physicalCoverage))
+            {
+                return false;
+            }
+
+            // dbo.campos pode estar comprovadamente ausente, mas só quando o
+            // inventário completo confirma essa ausência. Caso exista, a operação
+            // de definições tem de ter conteúdo completo.
+            if (camposCoverage.SourceAvailability == SourceAvailability.NotPresent)
+            {
+                if (!TablesInventoryCompleteEnough(coverages) || camposTable is not null)
+                {
+                    return false;
+                }
+
+                return true;
+            }
+
+            if (!AllowsNegativeConclusion(camposCoverage))
+            {
+                return false;
+            }
+
+            // Cobertura comprovada; ainda rejeitar inconsistência de materialização:
+            // tabela com linhas mas zero fichas ⇒ recolha incompleta.
             if (camposTable is not null
                 && campoDefs == 0
                 && TryReadRowCount(camposTable.SummaryJson, out var coveredRows)
