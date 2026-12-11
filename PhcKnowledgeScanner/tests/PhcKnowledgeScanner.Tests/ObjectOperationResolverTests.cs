@@ -37,6 +37,8 @@ public sealed class ObjectOperationResolverTests
     [InlineData(ObjectKind.PhcWebCssJs, "cssjs", KnownOperations.PhcCssjs)]
     [InlineData(ObjectKind.PhcHiddenGrid, "formc", KnownOperations.PhcFormc)]
     [InlineData(ObjectKind.PhcCustomScreen, "formb", KnownOperations.PhcFormb)]
+    [InlineData(ObjectKind.PhcInfoPanel, "pdu", KnownOperations.PhcPdu)]
+    [InlineData(ObjectKind.PhcInfoPanelPage, "pdup", KnownOperations.PhcPdup)]
     [InlineData(ObjectKind.PhcUserTsqlFunction, "ftu", KnownOperations.PhcFtu)]
     [InlineData(ObjectKind.PhcUserTsqlFunction, "sys.objects", KnownOperations.PhcFtu)]
     public void Resolves_Phc_Object_Kind_And_Source_Variant(

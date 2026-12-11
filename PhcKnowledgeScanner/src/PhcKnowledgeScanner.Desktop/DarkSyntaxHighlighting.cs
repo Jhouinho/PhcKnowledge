@@ -1,7 +1,10 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using ICSharpCode.AvalonEdit;
 using ICSharpCode.AvalonEdit.Highlighting;
+using ICSharpCode.AvalonEdit.Search;
 
 namespace PhcKnowledgeScanner.Desktop;
 
@@ -17,17 +20,26 @@ internal static class DarkSyntaxHighlighting
     {
         ArgumentNullException.ThrowIfNull(editor);
 
-        editor.Background = BrushFrom("#0F1218");
-        editor.Foreground = BrushFrom("#E8E6E1");
-        editor.LineNumbersForeground = BrushFrom("#8B93A7");
-        editor.TextArea.SelectionBrush = new SolidColorBrush(Color.FromArgb(140, 232, 168, 56));
-        editor.TextArea.SelectionForeground = BrushFrom("#1A1205");
+        editor.Background = BrushFrom("#10141A");
+        editor.Foreground = BrushFrom("#E8EDF3");
+        editor.LineNumbersForeground = BrushFrom("#8D9AAA");
+        editor.Focusable = true;
+        editor.IsHitTestVisible = true;
+        editor.IsReadOnly = true;
+        editor.TextArea.Focusable = true;
+        editor.TextArea.IsHitTestVisible = true;
+        // Selecção bem contrastada (âmbar opaco + texto escuro) — o azul semi-transparente
+        // ficava imperceptível sobre o syntax highlight.
+        editor.TextArea.SelectionBrush = BrushFrom("#F0B42E");
+        editor.TextArea.SelectionForeground = BrushFrom("#10141A");
         editor.TextArea.SelectionBorder = null;
         editor.Options.HighlightCurrentLine = true;
+        editor.Options.EnableTextDragDrop = false;
         editor.TextArea.TextView.CurrentLineBackground =
-            new SolidColorBrush(Color.FromArgb(40, 42, 49, 64));
+            new SolidColorBrush(Color.FromArgb(40, 34, 44, 56));
         editor.TextArea.TextView.CurrentLineBorder = null;
-        editor.TextArea.TextView.LinkTextForegroundBrush = BrushFrom("#E8A838");
+        editor.TextArea.TextView.LinkTextForegroundBrush = BrushFrom("#A8C8E4");
+        EnsureCopyCommands(editor);
         // Scrollbars do AvalonEdit herdam o estilo da app quando possível.
         editor.ApplyTemplate();
 
@@ -35,6 +47,85 @@ internal static class DarkSyntaxHighlighting
         editor.SyntaxHighlighting = HighlightingManager.Instance.GetDefinition("C#")
             ?? HighlightingManager.Instance.GetDefinition("TSQL")
             ?? HighlightingManager.Instance.GetDefinition("XML");
+    }
+
+    public static void ConfigureSearchPanel(SearchPanel panel)
+    {
+        ArgumentNullException.ThrowIfNull(panel);
+        panel.MarkerBrush = BrushFrom("#F0B42E");
+        panel.Background = BrushFrom("#1A222C");
+        panel.Foreground = BrushFrom("#E8EDF3");
+        panel.BorderBrush = BrushFrom("#315D7D");
+    }
+
+    private static void EnsureCopyCommands(TextEditor editor)
+    {
+        editor.ContextMenu = new ContextMenu
+        {
+            Items =
+            {
+                new MenuItem { Header = "Copiar", Command = ApplicationCommands.Copy },
+                new MenuItem { Header = "Seleccionar tudo", Command = ApplicationCommands.SelectAll }
+            }
+        };
+
+        // Garante Ctrl+C / Ctrl+A mesmo em IsReadOnly.
+        editor.CommandBindings.Add(new CommandBinding(
+            ApplicationCommands.Copy,
+            (_, e) =>
+            {
+                if (!string.IsNullOrEmpty(editor.SelectedText))
+                {
+                    TrySetClipboard(editor.SelectedText);
+                    e.Handled = true;
+                }
+                else if (!string.IsNullOrEmpty(editor.Text))
+                {
+                    // Sem selecção: Ctrl+C copia tudo (útil em ecrãs read-only).
+                    TrySetClipboard(editor.Text);
+                    e.Handled = true;
+                }
+            },
+            (_, e) =>
+            {
+                e.CanExecute = !string.IsNullOrEmpty(editor.Text);
+                e.Handled = true;
+            }));
+
+        editor.CommandBindings.Add(new CommandBinding(
+            ApplicationCommands.SelectAll,
+            (_, e) =>
+            {
+                editor.SelectAll();
+                editor.TextArea.Focus();
+                e.Handled = true;
+            },
+            (_, e) =>
+            {
+                e.CanExecute = !string.IsNullOrEmpty(editor.Text);
+                e.Handled = true;
+            }));
+    }
+
+    internal static bool TrySetClipboard(string text)
+    {
+        try
+        {
+            Clipboard.SetText(text);
+            return true;
+        }
+        catch
+        {
+            try
+            {
+                Clipboard.SetDataObject(text, true);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
     }
 
     public static void SetLanguage(TextEditor editor, string? objectKind, string? content)

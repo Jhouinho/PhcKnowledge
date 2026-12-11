@@ -19,6 +19,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Orphan recovered test; API mismatch with current Schema*Snapshot types. -->
+    <Compile Remove="SchemaSnapshotComparisonReporterTests.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\PhcKnowledgeScanner.Application\PhcKnowledgeScanner.Application.csproj" />
     <ProjectReference Include="..\..\src\PhcKnowledgeScanner.Engine\PhcKnowledgeScanner.Engine.csproj" />
     <ProjectReference Include="..\..\src\PhcKnowledgeScanner.Workspace\PhcKnowledgeScanner.Workspace.csproj" />

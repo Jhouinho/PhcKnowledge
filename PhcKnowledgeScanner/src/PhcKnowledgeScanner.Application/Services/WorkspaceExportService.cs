@@ -25,6 +25,8 @@ public sealed class WorkspaceExportService : IWorkspaceExportService
         "campos",
         "formc",
         "formb",
+        "pdu",
+        "pdup",
         "ftu"
     ];
 
@@ -38,8 +40,11 @@ public sealed class WorkspaceExportService : IWorkspaceExportService
         [ObjectKind.PhcWebEvent] = "eeventos",
         [ObjectKind.PhcHotkey] = "teclas",
         [ObjectKind.PhcUserField] = "campos",
+        [ObjectKind.PhcCampoDefinition] = "campos",
         [ObjectKind.PhcHiddenGrid] = "formc",
         [ObjectKind.PhcCustomScreen] = "formb",
+        [ObjectKind.PhcInfoPanel] = "pdu",
+        [ObjectKind.PhcInfoPanelPage] = "pdup",
         [ObjectKind.PhcUserTsqlFunction] = "ftu"
     };
 
@@ -73,6 +78,12 @@ public sealed class WorkspaceExportService : IWorkspaceExportService
         foreach (var obj in objects)
         {
             if (!KindToFolder.TryGetValue(obj.Kind, out var folder))
+            {
+                continue;
+            }
+
+            // Não exportar u_* de tabelas BACKUP%/BAK* (cópias residuais).
+            if (DatabaseJunkHeuristics.IsUserFieldOnBackupTable(obj))
             {
                 continue;
             }
@@ -123,6 +134,8 @@ public sealed class WorkspaceExportService : IWorkspaceExportService
         {
             "campos" when obj.Kind == ObjectKind.PhcUserField => ".txt",
             "formb" => ".txt",
+            "pdu" => ".txt",
+            "pdup" => ".txt",
             "ftu" => ".sql",
             _ => ".prg"
         };

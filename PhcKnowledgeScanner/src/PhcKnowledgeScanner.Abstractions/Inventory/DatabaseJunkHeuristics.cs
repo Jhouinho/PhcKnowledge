@@ -1,0 +1,192 @@
+using System.Text.RegularExpressions;
+
+namespace PhcKnowledgeScanner.Abstractions.Inventory;
+
+/// <summary>
+/// Heurísticas para candidatos a “lixo” em BDs PHC (backups, cópias, fora do dbo.dic).
+/// Não afirma destruição — só sinaliza revisão humana.
+/// </summary>
+public static partial class DatabaseJunkHeuristics
+{
+    public static bool LooksLikeJunkName(string tableName)
+    {
+        if (string.IsNullOrWhiteSpace(tableName))
+        {
+            return false;
+        }
+
+        var n = tableName.Trim();
+        if (IsBackupPrefixTable(n))
+        {
+            return true;
+        }
+
+        if (JunkNameRegex().IsMatch(n))
+        {
+            return true;
+        }
+
+        // Sufixos numéricos longos tipo tabela_20260318 / tabela_202603181230
+        if (TrailingDateRegex().IsMatch(n))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Equivalente prático a <c>NAME LIKE 'BACKUP%'</c> (e variantes BAK_ / BAK + separador).
+    /// </summary>
+    public static bool IsBackupPrefixTable(string tableName)
+    {
+        if (string.IsNullOrWhiteSpace(tableName))
+        {
+            return false;
+        }
+
+        return BackupPrefixRegex().IsMatch(tableName.Trim());
+    }
+
+    /// <summary>
+    /// Campo <c>u_*</c> cuja tabela pai é BACKUP%/BAK* (ex.: <c>BackUpbo300003</c>) —
+    /// não deve figurar como personalização activa.
+    /// </summary>
+    public static bool IsUserFieldOnBackupTable(TechnicalObjectRecord record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        if (!string.Equals(record.Kind, ObjectKind.PhcUserField, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var table = TryUserFieldParentTableName(record);
+        return table is not null && IsBackupPrefixTable(table);
+    }
+
+    /// <summary>
+    /// Em <c>phc.user_field</c>, <c>SchemaName</c> guarda <c>schema.table</c>
+    /// e <c>ParentObjectId</c> guarda <c>table:schema.table</c>.
+    /// </summary>
+    public static string? TryUserFieldParentTableName(TechnicalObjectRecord record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+
+        if (!string.IsNullOrWhiteSpace(record.SchemaName))
+        {
+            var parts = record.SchemaName.Split('.', 2);
+            if (parts.Length == 2 && !string.IsNullOrWhiteSpace(parts[1]))
+            {
+                return parts[1];
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(record.ParentObjectId))
+        {
+            var path = record.ParentObjectId.StartsWith("table:", StringComparison.OrdinalIgnoreCase)
+                ? record.ParentObjectId["table:".Length..]
+                : record.ParentObjectId;
+            var segs = path.Split('.');
+            if (segs.Length >= 2 && !string.IsNullOrWhiteSpace(segs[1]))
+            {
+                return segs[1];
+            }
+        }
+
+        return null;
+    }
+
+    /// <param name="inInstallationDictionary">
+    /// <c>true</c>/<c>false</c> quando a recolha cruzou com <c>dbo.dic</c>;
+    /// <c>null</c> se o dicionário da instalação não foi carregado.
+    /// </param>
+    public static string? DescribeJunkReason(
+        string tableName,
+        bool isOfficial,
+        bool isCustomU,
+        bool isMsShipped,
+        bool? inInstallationDictionary = null)
+    {
+        if (isMsShipped)
+        {
+            return null;
+        }
+
+        // Pacotes ISV conhecidos (ex.: Syslog KApps) — não são lixo, mesmo fora do dbo.dic.
+        if (PhcKnownAddonCatalog.IsKnownAddon(tableName))
+        {
+            return null;
+        }
+
+        if (IsBackupPrefixTable(tableName))
+        {
+            return "Tabela BACKUP% — candidata a lixo residual (padrão típico: DROP TABLE … WHERE NAME LIKE 'BACKUP%').";
+        }
+
+        // Fonte preferida: dicionário da instalação (dbo.dic).
+        if (inInstallationDictionary == false)
+        {
+            return LooksLikeJunkName(tableName)
+                ? "Não consta no dicionário de dados (dbo.dic) da instalação e o nome sugere cópia/backup/teste."
+                : "Não consta no dicionário de dados (dbo.dic) da instalação — candidata a lixo / tabela órfã.";
+        }
+
+        if (LooksLikeJunkName(tableName))
+        {
+            return "Nome sugere cópia/backup/teste (padrão típico de lixo residual).";
+        }
+
+        // Fallback sem dic da instalação: catálogo oficial embutido (menos preciso).
+        if (inInstallationDictionary is null && !isOfficial && !isCustomU)
+        {
+            return "Não consta no catálogo PHC oficial embutido e não é tabela u_*.";
+        }
+
+        return null;
+    }
+
+    public static ColumnLoadAlertLevel AlertForColumnCount(int columnCount)
+    {
+        var pct = columnCount / (double)SqlServerTableLimits.MaxColumns;
+        return pct switch
+        {
+            >= 0.90 => ColumnLoadAlertLevel.Critical,
+            >= 0.75 => ColumnLoadAlertLevel.High,
+            >= 0.50 => ColumnLoadAlertLevel.Watch,
+            _ => ColumnLoadAlertLevel.Ok
+        };
+    }
+
+    /// <summary>Gera scripts sugeridos <c>DROP TABLE</c> para tabelas BACKUP% (revisão humana).</summary>
+    public static IReadOnlyList<string> BuildBackupDropScripts(IEnumerable<DatabaseJunkItem> junkItems)
+    {
+        ArgumentNullException.ThrowIfNull(junkItems);
+        return junkItems
+            .Where(j => IsBackupPrefixTable(j.Table))
+            .OrderBy(j => j.Schema, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(j => j.Table, StringComparer.OrdinalIgnoreCase)
+            .Select(j =>
+            {
+                var qual = string.IsNullOrWhiteSpace(j.Schema)
+                    ? QuoteIdent(j.Table)
+                    : $"{QuoteIdent(j.Schema)}.{QuoteIdent(j.Table)}";
+                return $"DROP TABLE {qual};";
+            })
+            .ToList();
+    }
+
+    private static string QuoteIdent(string name) =>
+        "[" + name.Replace("]", "]]", StringComparison.Ordinal) + "]";
+
+    // LIKE 'BACKUP%' + BAK_… + BAK seguido de separador (evita falsos positivos tipo "baker").
+    [GeneratedRegex(@"^(backup|bak[_0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex BackupPrefixRegex();
+
+    [GeneratedRegex(
+        @"(_bak\b|_backup\b|backup$|_old\b|_tmp\b|_temp\b|_copy\b|_copia\b|_del\b|_delete\b|_lixo\b|_teste\b|_test\b|_xxx\b|_new\b|_ori\b|_orig\b|_original\b|^tmp_|^temp_|^bak_|^backup_|^copy_|^teste_|^test_)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex JunkNameRegex();
+
+    [GeneratedRegex(@"_\d{6,14}$", RegexOptions.CultureInvariant)]
+    private static partial Regex TrailingDateRegex();
+}

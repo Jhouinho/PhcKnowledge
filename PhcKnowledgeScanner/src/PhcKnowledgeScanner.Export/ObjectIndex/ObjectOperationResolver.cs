@@ -36,11 +36,14 @@ public static class ObjectOperationResolver
             [ObjectKind.PhcEvent] = new(KnownOperations.PhcEventos, ["eventos"]),
             [ObjectKind.PhcWebEvent] = new(KnownOperations.PhcEeventos, ["eeventos"]),
             [ObjectKind.PhcUserField] = new(KnownOperations.PhcUserFields, ["sys.columns"]),
+            [ObjectKind.PhcCampoDefinition] = new(KnownOperations.PhcUserFields, ["campos"]),
             [ObjectKind.PhcWebScript] = new(KnownOperations.PhcEscr, ["escr"]),
             [ObjectKind.PhcUserJavascript] = new(KnownOperations.PhcJsu, ["jsu"]),
             [ObjectKind.PhcWebCssJs] = new(KnownOperations.PhcCssjs, ["cssjs"]),
             [ObjectKind.PhcHiddenGrid] = new(KnownOperations.PhcFormc, ["formc"]),
             [ObjectKind.PhcCustomScreen] = new(KnownOperations.PhcFormb, ["formb"]),
+            [ObjectKind.PhcInfoPanel] = new(KnownOperations.PhcPdu, ["pdu"]),
+            [ObjectKind.PhcInfoPanelPage] = new(KnownOperations.PhcPdup, ["pdup"]),
             [ObjectKind.PhcUserTsqlFunction] = new(KnownOperations.PhcFtu, ["ftu", "sys.objects"])
         };
 

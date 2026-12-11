@@ -29,6 +29,8 @@ public static class KnownOperations
     public const string PhcCssjs = "phc.customizations.cssjs";
     public const string PhcFormc = "phc.customizations.formc";
     public const string PhcFormb = "phc.customizations.formb";
+    public const string PhcPdu = "phc.customizations.pdu";
+    public const string PhcPdup = "phc.customizations.pdup";
     public const string PhcFtu = "phc.customizations.ftu";
 
     // phc.declared-relations

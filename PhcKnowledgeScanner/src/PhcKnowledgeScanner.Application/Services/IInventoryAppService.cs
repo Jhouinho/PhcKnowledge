@@ -19,5 +19,7 @@ public interface IInventoryAppService
 
     Task<IReadOnlyList<DerivedRelationRecord>> GetRelationsAsync(CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<DeclaredRelationRecord>> GetDeclaredRelationsAsync(CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<CollectionIssue>> GetIssuesAsync(CancellationToken cancellationToken = default);
 }

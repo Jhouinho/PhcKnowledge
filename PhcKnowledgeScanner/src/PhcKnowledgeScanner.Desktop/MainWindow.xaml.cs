@@ -43,6 +43,7 @@ public partial class MainWindow : Window
     private bool _suppressFieldMappingSelection;
     private string? _selectedInventoryObjectId;
     private RelationDetailView? _selectedRelationDetail;
+    private bool _sidebarCollapsed;
 
     public MainWindow(
         IConnectionAppService connectionService,
@@ -52,6 +53,7 @@ public partial class MainWindow : Window
         IDatabaseSchemaSnapshotService schemaSnapshotService)
     {
         InitializeComponent();
+        WindowChromeHelper.ApplyDarkTitleBar(this);
         _connectionService = connectionService;
         _scanService = scanService;
         _inventoryService = inventoryService;
@@ -67,6 +69,7 @@ public partial class MainWindow : Window
         LstFieldMappings.ItemsSource = _fieldMappings;
         DarkSyntaxHighlighting.ConfigureEditor(CodeEditor);
         _codeSearchPanel = SearchPanel.Install(CodeEditor);
+        DarkSyntaxHighlighting.ConfigureSearchPanel(_codeSearchPanel);
 
         _searchDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(280) };
         _searchDebounce.Tick += async (_, _) =>
@@ -95,6 +98,98 @@ public partial class MainWindow : Window
         ShowPage("connection");
     }
 
+    private void BtnSidebarToggle_Click(object sender, RoutedEventArgs e) => ToggleSidebar();
+
+    private void BrandMark_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (_sidebarCollapsed)
+        {
+            ToggleSidebar();
+        }
+    }
+
+    private void ToggleSidebar()
+    {
+        _sidebarCollapsed = !_sidebarCollapsed;
+        ApplySidebarState();
+    }
+
+    private void ApplySidebarState()
+    {
+        var labelVisibility = _sidebarCollapsed ? Visibility.Collapsed : Visibility.Visible;
+
+        if (_sidebarCollapsed)
+        {
+            ColSidebar.Width = new GridLength(76);
+            SidebarRoot.Padding = new Thickness(10, 16, 10, 16);
+            PanelBrandText.Visibility = Visibility.Collapsed;
+            TxtNavLabel.Visibility = Visibility.Collapsed;
+            PanelEnvCard.Visibility = Visibility.Collapsed;
+            BtnSidebarToggle.ToolTip = "Expandir menu";
+            BtnSidebarToggle.HorizontalAlignment = HorizontalAlignment.Center;
+            BtnSidebarToggle.Margin = new Thickness(0, 0, 0, 12);
+            BtnSidebarToggle.Content = CreateToggleIcon(expand: true);
+        }
+        else
+        {
+            ColSidebar.Width = new GridLength(248);
+            SidebarRoot.Padding = new Thickness(14, 18, 14, 18);
+            PanelBrandText.Visibility = Visibility.Visible;
+            TxtNavLabel.Visibility = Visibility.Visible;
+            PanelEnvCard.Visibility = Visibility.Visible;
+            BtnSidebarToggle.ToolTip = "Recolher menu";
+            BtnSidebarToggle.HorizontalAlignment = HorizontalAlignment.Right;
+            BtnSidebarToggle.Margin = new Thickness(0, 0, 0, 8);
+            BtnSidebarToggle.Content = CreateToggleIcon(expand: false);
+        }
+
+        foreach (var text in new[]
+                 {
+                     NavConnectionText, NavProgressText, NavDashboardText, NavInventoryText,
+                     NavExplorerText, NavAnalysisText, NavExportText
+                 })
+        {
+            text.Visibility = labelVisibility;
+        }
+
+        foreach (var btn in NavButtons())
+        {
+            btn.HorizontalContentAlignment = _sidebarCollapsed
+                ? HorizontalAlignment.Center
+                : HorizontalAlignment.Left;
+            btn.Padding = _sidebarCollapsed ? new Thickness(8, 8, 8, 8) : new Thickness(10, 8, 12, 8);
+
+            if (btn.Content is StackPanel panel)
+            {
+                foreach (var child in panel.Children)
+                {
+                    if (child is Border badge)
+                    {
+                        badge.Margin = _sidebarCollapsed
+                            ? new Thickness(0)
+                            : new Thickness(0, 0, 11, 0);
+                        badge.HorizontalAlignment = HorizontalAlignment.Center;
+                    }
+                }
+            }
+        }
+    }
+
+    private System.Windows.Shapes.Path CreateToggleIcon(bool expand)
+    {
+        var path = new System.Windows.Shapes.Path
+        {
+            Style = (Style)FindResource("NavIconGlowViolet"),
+            Data = (System.Windows.Media.Geometry)FindResource(expand ? "IconExpand" : "IconCollapse")
+        };
+        return path;
+    }
+
+    private IEnumerable<Button> NavButtons() =>
+    [
+        NavConnection, NavProgress, NavDashboard, NavInventory, NavExplorer, NavAnalysis, NavExport
+    ];
+
     private void Nav_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string tag })
@@ -119,22 +214,89 @@ public partial class MainWindow : Window
         SetNavSelected(tag);
         if (tag == "inventory")
         {
-            RefreshInventoryTableList();
+            _ = EnsureInventoryAttachedAsync();
         }
+    }
+
+    /// <summary>
+    /// Após recolha (ou ao abrir Inventário), anexa o <c>workspace-current</c> à sessão de inventário.
+    /// </summary>
+    private async Task EnsureInventoryAttachedAsync()
+    {
+        if (_workspaceSessionHost.HasSession)
+        {
+            RefreshInventoryTableList();
+            return;
+        }
+
+        var workspaceRoot = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "PhcKnowledgeScanner",
+            "workspace-current");
+        if (!File.Exists(Path.Combine(workspaceRoot, "workspace.db")))
+        {
+            RefreshInventoryTableList();
+            return;
+        }
+
+        await AttachInventoryWorkspaceAsync(workspaceRoot);
+    }
+
+    private async Task AttachInventoryWorkspaceAsync(string workspaceRoot)
+    {
+        if (_workspaceSessionHost.IsOpening)
+        {
+            return;
+        }
+
+        var dbPath = Path.Combine(workspaceRoot, "workspace.db");
+        if (!File.Exists(dbPath))
+        {
+            AppendLog($"Inventário: workspace.db não encontrado em {workspaceRoot}.");
+            return;
+        }
+
+        TxtInventorySessionTitle.Text = "A carregar inventário da recolha…";
+        TxtInventorySessionMeta.Text = dbPath;
+
+        WorkspaceSessionOpenResult result;
+        try
+        {
+            result = await _workspaceSessionHost.OpenAsync(workspaceRoot);
+        }
+        catch (Exception ex)
+        {
+            result = WorkspaceSessionOpenResult.Failed(ex.Message);
+        }
+
+        if (!result.Success)
+        {
+            AppendLog("Inventário: " + (result.ErrorMessage ?? "falha ao anexar a recolha actual."));
+            UpdateInventorySessionChrome();
+            return;
+        }
+
+        ClearInventoryDetail();
+        UpdateInventorySessionChrome();
+        RefreshInventoryTableList();
+        AppendLog($"Inventário: {result.Session!.Tables.Count} tabelas carregadas da recolha actual.");
     }
 
     private void SetNavSelected(string tag)
     {
         var selected = (Style)FindResource("NavButtonSelected");
         var normal = (Style)FindResource("NavButton");
-        foreach (var btn in new[]
-                 {
-                     NavConnection, NavProgress, NavDashboard, NavInventory, NavExplorer, NavAnalysis, NavExport
-                 })
+        foreach (var btn in NavButtons())
         {
             btn.Style = string.Equals(btn.Tag as string, tag, StringComparison.OrdinalIgnoreCase)
                 ? selected
                 : normal;
+        }
+
+        // O estilo repõe padding/alinhamento; reaplicar estado recolhido se necessário.
+        if (_sidebarCollapsed)
+        {
+            ApplySidebarState();
         }
     }
 
@@ -226,6 +388,7 @@ public partial class MainWindow : Window
                 _scanCts.Token);
 
             AppendLog($"Concluído. Collectors: {manifest.Results.Count}. Versão scanner: {manifest.ScannerVersion}");
+            await AttachInventoryWorkspaceAsync(workspaceRoot);
             await RefreshViewsAsync();
             ShowPage("dashboard");
             TxtConnectionStatus.Text = "Recolha concluída.";
@@ -442,8 +605,7 @@ public partial class MainWindow : Window
 
         foreach (var t in tables)
         {
-            var display = string.IsNullOrWhiteSpace(t.SchemaName) ? t.Name : $"{t.SchemaName}.{t.Name}";
-            _inventoryTables.Add(new InventoryTableListItem(t.ObjectId, display));
+            _inventoryTables.Add(new InventoryTableListItem(t.ObjectId, UiTableNames.Format(t.SchemaName, t.Name)));
         }
 
         TxtInventoryResultCount.Text = $"{tables.Count} tabelas";
@@ -537,22 +699,77 @@ public partial class MainWindow : Window
         }
 
         _selectedInventoryObjectId = objectId;
-        TxtInventoryDetailTitle.Text = string.IsNullOrWhiteSpace(table.SchemaName)
-            ? table.Name
-            : $"{table.SchemaName}.{table.Name}";
+        TxtInventoryDetailTitle.Text = UiTableNames.Format(table.SchemaName, table.Name);
 
-        var lines = new List<string>
-        {
-            $"ObjectId: {table.ObjectId}",
-            $"Kind: {table.Kind}",
-            $"Name: {table.Name}",
-            $"Schema: {table.SchemaName ?? "(n/d)"}",
-            $"Collector: {table.CollectorId}",
-            $"Recolhido: {table.CollectedAtUtc:O}"
-        };
-        TxtInventoryDetailBody.Text = string.Join(Environment.NewLine, lines);
+        TxtInventoryDetailBody.Text = FormatInventoryTableSummary(table);
 
         LoadRelationsForSelectedTable(objectId);
+    }
+
+    private static string FormatInventoryTableSummary(TechnicalObjectRecord table)
+    {
+        var parts = new List<string>();
+        long? rows = null;
+        long? sizeKb = null;
+        int? cols = null;
+        int? userFields = null;
+
+        if (!string.IsNullOrWhiteSpace(table.SummaryJson))
+        {
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(table.SummaryJson);
+                var root = doc.RootElement;
+                if (root.TryGetProperty("rowCount", out var r) && r.TryGetInt64(out var rv))
+                {
+                    rows = rv;
+                }
+
+                if (root.TryGetProperty("sizeKb", out var s) && s.TryGetInt64(out var sv))
+                {
+                    sizeKb = sv;
+                }
+
+                if (root.TryGetProperty("columnCount", out var c) && c.TryGetInt32(out var cv))
+                {
+                    cols = cv;
+                }
+
+                if (root.TryGetProperty("userFieldCount", out var u) && u.TryGetInt32(out var uv))
+                {
+                    userFields = uv;
+                }
+            }
+            catch
+            {
+                // ignore
+            }
+        }
+
+        if (rows is not null)
+        {
+            parts.Add($"{rows.Value:N0} linhas");
+        }
+
+        if (sizeKb is not null)
+        {
+            parts.Add(sizeKb.Value < 1024
+                ? $"{sizeKb.Value:N0} KB"
+                : $"{sizeKb.Value / 1024.0:0.#} MB");
+        }
+
+        if (cols is not null)
+        {
+            parts.Add($"{cols.Value:N0} colunas");
+        }
+
+        if (userFields is > 0)
+        {
+            parts.Add($"{userFields.Value:N0} campos u_*");
+        }
+
+        parts.Add($"recolhido {table.CollectedAtUtc.ToLocalTime():yyyy-MM-dd HH:mm}");
+        return string.Join("  ·  ", parts);
     }
 
     private void LoadRelationsForSelectedTable(string objectId)
@@ -585,7 +802,9 @@ public partial class MainWindow : Window
         TxtOutgoingCount.Text = $"{board.Outgoing.Count} relações de saída";
         TxtIncomingCount.Text = $"{board.Incoming.Count} relações de entrada";
         TxtInventoryRelationSummary.Text =
-            $"Saída: {board.Outgoing.Count} · Entrada: {board.Incoming.Count} · projeção #{session.ProjectionBuildCount}";
+            board.Outgoing.Count + board.Incoming.Count == 0
+                ? "Sem relações declaradas ou derivadas para esta tabela."
+                : $"{board.Outgoing.Count} de saída  ·  {board.Incoming.Count} de entrada";
     }
 
     private void ShowRelationDetail(string knowledgeRelationId)
@@ -746,48 +965,25 @@ public partial class MainWindow : Window
 
     private static string FormatRelationDetail(RelationDetailView d)
     {
+        var from = UiTableNames.StripDefaultSchema(d.FromDisplay);
+        var to = UiTableNames.StripDefaultSchema(d.ToDisplay);
         var lines = new List<string>
         {
-            $"KnowledgeRelationId: {d.KnowledgeRelationId}",
-            $"Origem: {d.FromDisplay} [{d.FromResolution}] {(d.FromObjectId ?? "(não resolvido)")}",
-            $"Destino: {d.ToDisplay} [{d.ToResolution}] {(d.ToObjectId ?? "(não resolvido)")}",
-            $"Resolução extremos: {d.EndpointResolutionState}",
+            $"{from}  →  {to}",
             $"Correspondência: {d.CorrespondenceLabel}",
             $"Fundamento: {d.BasisLabel}",
-            $"Evidências de ligação: {d.EvidenceKindsLabel}",
-            $"ExactGroup: {d.ExactCorrespondenceGroupId ?? "(n/d)"}",
-            $"ProbableGroup: {d.ProbableCorrespondenceGroupId ?? "(n/d)"}",
-            $"LinkEvidenceIds: {string.Join(", ", d.LinkEvidenceIds)}",
-            $"InterpretationEvidenceIds: {(d.InterpretationEvidenceIds.Count == 0 ? "(nenhuma)" : string.Join(", ", d.InterpretationEvidenceIds))}",
-            $"FieldMappings: {d.FieldMappings.Count}"
+            $"Evidências: {d.EvidenceKindsLabel}",
+            $"Mapeamentos de campos: {d.FieldMappings.Count}"
         };
 
         if (d.DiagnosticsLines.Count > 0)
         {
-            lines.Add("Diagnósticos:");
-            lines.AddRange(d.DiagnosticsLines.Select(x => "  · " + x));
-        }
-        else
-        {
-            lines.Add("Diagnósticos: (nenhum)");
+            lines.Add("Diagnósticos: " + string.Join("; ", d.DiagnosticsLines.Take(3)));
         }
 
-        lines.Add(string.Empty);
-        lines.Add("— Evidências originais (FK / REL / DTL) —");
-        foreach (var ev in d.LinkEvidences)
+        foreach (var ev in d.LinkEvidences.Take(3))
         {
-            lines.AddRange(FormatEvidenceLines(ev));
-            lines.Add(string.Empty);
-        }
-
-        if (d.InterpretationEvidences.Count > 0)
-        {
-            lines.Add("— Interpretações do parser (não são a expressão original) —");
-            foreach (var ev in d.InterpretationEvidences)
-            {
-                lines.AddRange(FormatEvidenceLines(ev));
-                lines.Add(string.Empty);
-            }
+            lines.Add($"{ev.KindLabel}: {UiTableNames.StripDefaultSchema(ev.FromDisplay)} → {UiTableNames.StripDefaultSchema(ev.ToDisplay)}");
         }
 
         return string.Join(Environment.NewLine, lines);
@@ -1183,31 +1379,74 @@ public partial class MainWindow : Window
         }
 
         var estado = TryReadEstado(obj.SummaryJson);
-        var titleCore = obj.SchemaName is null ? obj.Name : obj.SchemaName + "." + obj.Name;
+        var titleCore = FormatObjectTitleCore(obj);
         TxtObjectTitle.Text = estado is null
             ? $"{FriendlyKind(obj.Kind)} · {titleCore}"
             : $"{FriendlyKind(obj.Kind)} · {titleCore} · {estado}";
         var metaParts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(obj.ParentObjectId))
+        if (TryReadSummaryString(obj.SummaryJson, "ecrannm") is { } ecrannm)
         {
-            metaParts.Add(obj.ParentObjectId);
+            metaParts.Add(ecrannm);
         }
 
-        metaParts.Add(obj.ObjectId);
-        TxtObjectMeta.Text = string.Join("  ·  ", metaParts);
+        if (TryReadSummaryString(obj.SummaryJson, "tabela") is { } tabelaMeta)
+        {
+            metaParts.Add($"Tabela {tabelaMeta}");
+        }
+
+        if (TryReadSummaryString(obj.SummaryJson, "grupo") is { } grupoMeta)
+        {
+            metaParts.Add($"Grupo {grupoMeta}");
+        }
+
+        if (TryReadSummaryString(obj.SummaryJson, "sysnmpdu") is { } sysnmpdu)
+        {
+            metaParts.Add(sysnmpdu);
+        }
+
+        if (TryReadSummaryInt(obj.SummaryJson, "pageCount") is { } pageCount)
+        {
+            metaParts.Add($"{pageCount} página(s)");
+        }
+
+        if (TryReadSummaryInt(obj.SummaryJson, "formcCount") is { } formcCount)
+        {
+            metaParts.Add($"{formcCount} objecto(s) formc");
+        }
+
+        if (TryReadSummaryString(obj.SummaryJson, "parentTitle") is { } parentTitle)
+        {
+            metaParts.Add(parentTitle);
+        }
+        else if (TryReadSummaryString(obj.SummaryJson, "parentDescricao") is { } parentDesc)
+        {
+            metaParts.Add(parentDesc);
+        }
+
+        TxtObjectMeta.Text = metaParts.Count == 0
+            ? obj.ObjectId
+            : string.Join("  ·  ", metaParts);
 
         string? text;
         if (!string.IsNullOrWhiteSpace(obj.DefinitionArtifactId))
         {
             text = await _inventoryService.GetArtifactTextAsync(obj.DefinitionArtifactId);
-            CodeEditor.Text = text ?? string.Empty;
+            text = FormatDefinitionForDisplay(obj.Kind, text, obj.Name);
         }
         else
         {
-            text = obj.SummaryJson ?? "(sem definição SQL / apenas metadados)";
-            CodeEditor.Text = text;
+            text = FormatDefinitionForDisplay(obj.Kind, obj.SummaryJson, obj.Name)
+                   ?? "(sem definição SQL / apenas metadados)";
         }
 
+        if (string.Equals(obj.Kind, "phc.custom_screen", StringComparison.OrdinalIgnoreCase)
+            && text is not null
+            && !text.Contains("Objectos da personalização (dbo.formc)", StringComparison.Ordinal))
+        {
+            text = await AppendLinkedFormcChildrenAsync(obj.ObjectId, text);
+        }
+
+        CodeEditor.Text = text ?? string.Empty;
         DarkSyntaxHighlighting.SetLanguage(CodeEditor, obj.Kind, text);
         JumpToSearchInCode(text);
     }
@@ -1268,18 +1507,69 @@ public partial class MainWindow : Window
 
     private void BtnCopyAll_Click(object sender, RoutedEventArgs e)
     {
-        if (!string.IsNullOrEmpty(CodeEditor.Text))
+        if (string.IsNullOrEmpty(CodeEditor.Text))
         {
-            Clipboard.SetText(CodeEditor.Text);
+            if (TxtFindStatus is not null)
+            {
+                TxtFindStatus.Text = "Nada para copiar.";
+            }
+
+            return;
+        }
+
+        CodeEditor.SelectAll();
+        CodeEditor.TextArea.Focus();
+        if (DarkSyntaxHighlighting.TrySetClipboard(CodeEditor.Text))
+        {
+            if (TxtFindStatus is not null)
+            {
+                TxtFindStatus.Text = $"Copiado tudo ({CodeEditor.Text.Length:N0} caracteres).";
+            }
+        }
+        else if (TxtFindStatus is not null)
+        {
+            TxtFindStatus.Text = "Falha ao aceder à área de transferência.";
         }
     }
 
     private void BtnCopySelection_Click(object sender, RoutedEventArgs e)
     {
         var selected = CodeEditor.SelectedText;
-        if (!string.IsNullOrEmpty(selected))
+        if (string.IsNullOrEmpty(selected))
         {
-            Clipboard.SetText(selected);
+            if (TxtFindStatus is not null)
+            {
+                TxtFindStatus.Text = "Seleccione texto no editor (arrastar com o rato) e volte a clicar em Selecção.";
+            }
+
+            CodeEditor.TextArea.Focus();
+            return;
+        }
+
+        // Reaplica a selecção para ficar visível (âmbar) e copia.
+        var start = CodeEditor.SelectionStart;
+        var length = CodeEditor.SelectionLength;
+        CodeEditor.Select(start, length);
+        CodeEditor.TextArea.Focus();
+        if (!DarkSyntaxHighlighting.TrySetClipboard(selected))
+        {
+            if (TxtFindStatus is not null)
+            {
+                TxtFindStatus.Text = "Falha ao aceder à área de transferência.";
+            }
+
+            return;
+        }
+
+        if (TxtFindStatus is not null)
+        {
+            var preview = selected.Replace('\r', ' ').Replace('\n', ' ').Trim();
+            if (preview.Length > 72)
+            {
+                preview = preview[..72] + "…";
+            }
+
+            TxtFindStatus.Text = $"Selecção copiada ({selected.Length:N0} car.): {preview}";
         }
     }
 
@@ -1378,11 +1668,22 @@ public partial class MainWindow : Window
                 TxtDashBadge,
                 BadgeDashStatus,
                 PanelKpiCards,
+                TxtDashCaptureSummary,
+                PanelTopColumns,
+                PanelJunkTables,
+                TxtDashJunkSummary,
                 PanelChartActivity,
                 PanelChartPersonalizations,
                 PanelChartStructure,
                 TxtIssuesSummary,
-                LstIssues);
+                LstIssues,
+                TxtUsageHeadline,
+                TxtUsageNarrative,
+                PanelUsageAlerts,
+                PanelUsageSignals,
+                PanelUsageModules,
+                PanelUsageVolumes,
+                TxtUsageConfidence);
             GridRelations.ItemsSource = null;
             TxtAnalysisEmpty.Visibility = Visibility.Visible;
             return;
@@ -1402,20 +1703,69 @@ public partial class MainWindow : Window
             TxtDashBadge,
             BadgeDashStatus,
             PanelKpiCards,
+            TxtDashCaptureSummary,
+            PanelTopColumns,
+            PanelJunkTables,
+            TxtDashJunkSummary,
             PanelChartActivity,
             PanelChartPersonalizations,
             PanelChartStructure,
             TxtIssuesSummary,
             LstIssues,
-            FriendlyKind);
+            FriendlyKind,
+            TxtUsageHeadline,
+            TxtUsageNarrative,
+            PanelUsageAlerts,
+            PanelUsageSignals,
+            PanelUsageModules,
+            PanelUsageVolumes,
+            TxtUsageConfidence);
 
-        var relations = (await _inventoryService.GetRelationsAsync())
-            .Where(r => !string.Equals(r.RelationType, "inference.schema.system_like", StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        GridRelations.ItemsSource = relations;
-        TxtAnalysisEmpty.Visibility = relations.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-
+        await LoadAnalysisRelationsAsync();
         await LoadObjectsAsync();
+    }
+
+    /// <summary>
+    /// Análise: ligações PHC de <c>dbo.rel</c>/<c>dbo.dtl</c> (declaradas) + FK SQL derivadas.
+    /// </summary>
+    private async Task LoadAnalysisRelationsAsync()
+    {
+        var rows = new List<AnalysisRelationRow>();
+
+        var declared = await _inventoryService.GetDeclaredRelationsAsync();
+        foreach (var d in declared)
+        {
+            rows.Add(AnalysisRelationRow.FromDeclared(d));
+        }
+
+        var derived = await _inventoryService.GetRelationsAsync();
+        foreach (var r in derived)
+        {
+            if (string.Equals(r.RelationType, "inference.schema.system_like", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            rows.Add(AnalysisRelationRow.FromDerived(r));
+        }
+
+        rows = rows
+            .OrderBy(r => r.Layer, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(r => r.RelationType, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(r => r.FromObjectId, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(r => r.ToObjectId, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        GridRelations.ItemsSource = rows;
+        var empty = rows.Count == 0;
+        PanelAnalysisEmpty.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        TxtAnalysisEmpty.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+
+        var declaredCount = declared.Count;
+        var derivedCount = rows.Count - declaredCount;
+        TxtAnalysisCount.Text = empty
+            ? "Sem relações no workspace — execute uma recolha com o collector de relações declaradas."
+            : $"{rows.Count:N0} ligações · {declaredCount:N0} declaradas (dbo.rel / dbo.dtl) · {derivedCount:N0} derivadas (FK SQL)";
     }
 
     private async Task LoadObjectsAsync()
@@ -1542,9 +1892,14 @@ public partial class MainWindow : Window
     private static bool IncludeInExplorer(TechnicalObjectRecord o)
     {
         if (o.Kind is ObjectKind.Index or ObjectKind.Schema or ObjectKind.Column
-            or ObjectKind.PhcCampoDefinition or ObjectKind.Database)
+            or ObjectKind.Database)
         {
             return false;
+        }
+
+        if (o.Kind == ObjectKind.PhcCampoDefinition)
+        {
+            return true;
         }
 
         if (o.Kind is ObjectKind.Table or ObjectKind.PrimaryKey
@@ -1560,9 +1915,11 @@ public partial class MainWindow : Window
         }
 
         // Campos de utilizador = colunas u_* (já são não-padrão PHC).
+        // Excluir u_* em tabelas BACKUP%/BAK* (ex.: BackUpbo300003) — lixo residual, não personalização activa.
         if (o.Kind == ObjectKind.PhcUserField)
         {
-            return o.Name.StartsWith("u_", StringComparison.OrdinalIgnoreCase);
+            return o.Name.StartsWith("u_", StringComparison.OrdinalIgnoreCase)
+                && !DatabaseJunkHeuristics.IsUserFieldOnBackupTable(o);
         }
 
         return true;
@@ -1633,14 +1990,18 @@ public partial class MainWindow : Window
         "phc.web_user_rule" => "Regra Web",
         "phc.default_value" => "Valor por defeito",
         "phc.web_default_value" => "Valor por defeito Web",
-        "phc.user_field" => "Campo u_*",
+        "phc.user_field" => "Colunas u_* (SQL)",
+        "phc.campo_definition" => "Campos (ficha PHC)",
         "phc.hotkey" => "Tecla",
         "phc.web_script" => "Script Web",
         "phc.user_javascript" => "JavaScript utilizador",
         "phc.web_cssjs" => "CSS/JS Web",
         "phc.hidden_grid" => "Grelha oculta",
-        "phc.custom_screen" => "Ecrã personalizado",
+        "phc.info_panel" => "Painel de informação",
+        "phc.info_panel_page" => "Página de painel",
+        "phc.custom_screen" => "Personalização de ecrã",
         "phc.user_tsql_function" => "Função T-SQL",
+        "phc.data_dictionary" => "Dicionário de dados",
         "table" => "Tabelas u_*",
         "view" => "Views",
         "trigger" => "Triggers",
@@ -1649,6 +2010,395 @@ public partial class MainWindow : Window
         "primary_key" => "PK",
         _ => kind
     };
+
+    private static string FormatObjectTitleCore(TechnicalObjectRecord obj)
+    {
+        if ((string.Equals(obj.Kind, "phc.custom_screen", StringComparison.OrdinalIgnoreCase)
+             || string.Equals(obj.Kind, "phc.event", StringComparison.OrdinalIgnoreCase)
+             || string.Equals(obj.Kind, "phc.web_event", StringComparison.OrdinalIgnoreCase)
+             || string.Equals(obj.Kind, "phc.info_panel", StringComparison.OrdinalIgnoreCase)
+             || string.Equals(obj.Kind, "phc.info_panel_page", StringComparison.OrdinalIgnoreCase)
+             || string.Equals(obj.Kind, "phc.hidden_grid", StringComparison.OrdinalIgnoreCase))
+            && !string.IsNullOrWhiteSpace(obj.SchemaName))
+        {
+            return $"{obj.SchemaName} · {obj.Name}";
+        }
+
+        return obj.SchemaName is null ? obj.Name : obj.SchemaName + "." + obj.Name;
+    }
+
+    private static string? TryReadSummaryString(string? summaryJson, string property)
+    {
+        if (string.IsNullOrWhiteSpace(summaryJson))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(summaryJson);
+            if (doc.RootElement.TryGetProperty(property, out var el)
+                && el.ValueKind == System.Text.Json.JsonValueKind.String)
+            {
+                var s = el.GetString();
+                return string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+            }
+        }
+        catch
+        {
+            // metadados opcionais
+        }
+
+        return null;
+    }
+
+    private static int? TryReadSummaryInt(string? summaryJson, string property)
+    {
+        if (string.IsNullOrWhiteSpace(summaryJson))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(summaryJson);
+            if (!doc.RootElement.TryGetProperty(property, out var el))
+            {
+                return null;
+            }
+
+            if (el.ValueKind == System.Text.Json.JsonValueKind.Number && el.TryGetInt32(out var n))
+            {
+                return n;
+            }
+
+            if (el.ValueKind == System.Text.Json.JsonValueKind.String
+                && int.TryParse(el.GetString(), out var parsed))
+            {
+                return parsed;
+            }
+        }
+        catch
+        {
+            // metadados opcionais
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Metadados de inventário SQL (summary JSON) → texto legível no Explorador.
+    /// </summary>
+    private static string FormatTableOrViewMetadataDisplay(string kind, string json, string? tableName)
+    {
+        var isView = string.Equals(kind, ObjectKind.View, StringComparison.OrdinalIgnoreCase);
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine(isView ? "Vista SQL Server" : "Tabela SQL Server");
+            sb.AppendLine("Origem: inventário de estrutura (sys.tables / sys.views)");
+            sb.AppendLine();
+
+            if (PhcKnownAddonCatalog.TryGetPackageLabel(tableName, out var package))
+            {
+                sb.AppendLine($"Pacote: {package}");
+            }
+
+            if (root.TryGetProperty("typeDesc", out var typeDesc) && typeDesc.ValueKind == JsonValueKind.String)
+            {
+                sb.AppendLine($"Tipo SQL: {typeDesc.GetString()}");
+            }
+
+            if (root.TryGetProperty("classification", out var classification)
+                && classification.ValueKind == JsonValueKind.String)
+            {
+                sb.AppendLine($"Classificação: {FormatTableClassification(classification.GetString(), tableName)}");
+            }
+
+            if (root.TryGetProperty("isMsShipped", out var ms))
+            {
+                var shipped = ms.ValueKind == JsonValueKind.True
+                    || (ms.ValueKind == JsonValueKind.String && ms.GetString() is "true" or "1");
+                sb.AppendLine($"Objecto de sistema Microsoft: {(shipped ? "Sim" : "Não")}");
+            }
+
+            if (root.TryGetProperty("columnCount", out var cols) && cols.TryGetInt32(out var colN))
+            {
+                sb.AppendLine($"Colunas: {colN:N0}");
+            }
+
+            if (root.TryGetProperty("userFieldCount", out var uf) && uf.TryGetInt32(out var ufN))
+            {
+                sb.AppendLine($"Campos u_*: {ufN:N0}");
+            }
+
+            if (root.TryGetProperty("rowCount", out var rows) && rows.TryGetInt64(out var rowN))
+            {
+                sb.AppendLine($"Linhas (aprox.): {rowN:N0}");
+            }
+
+            if (root.TryGetProperty("sizeKb", out var size) && size.TryGetInt64(out var sizeN))
+            {
+                sb.AppendLine(sizeN < 1024
+                    ? $"Tamanho: {sizeN:N0} KB"
+                    : $"Tamanho: {sizeN / 1024.0:0.#} MB");
+            }
+
+            if (root.TryGetProperty("inInstallationDictionary", out var inDic))
+            {
+                var label = inDic.ValueKind switch
+                {
+                    JsonValueKind.True => "Sim",
+                    JsonValueKind.False => "Não",
+                    _ => "(n/d)"
+                };
+                sb.AppendLine($"No dicionário PHC (dbo.dic): {label}");
+            }
+
+            if (root.TryGetProperty("createDate", out var created) && created.ValueKind == JsonValueKind.String
+                && DateTime.TryParse(created.GetString(), out var createdAt))
+            {
+                sb.AppendLine($"Criada: {createdAt.ToLocalTime():yyyy-MM-dd HH:mm}");
+            }
+
+            if (root.TryGetProperty("modifyDate", out var modified) && modified.ValueKind == JsonValueKind.String
+                && DateTime.TryParse(modified.GetString(), out var modifiedAt))
+            {
+                sb.AppendLine($"Alterada: {modifiedAt.ToLocalTime():yyyy-MM-dd HH:mm}");
+            }
+
+            if (root.TryGetProperty("objectId", out var oid))
+            {
+                sb.AppendLine($"object_id SQL: {oid}");
+            }
+
+            return sb.ToString().TrimEnd();
+        }
+        catch
+        {
+            return json;
+        }
+    }
+
+    private static string FormatTableClassification(string? code, string? tableName = null)
+    {
+        if (PhcKnownAddonCatalog.TryGetPackageLabel(tableName, out var package))
+        {
+            return $"{package} (software externo — não é lixo)";
+        }
+
+        return code switch
+        {
+            TableInventoryClassification.CandidateCustom => "candidato a custom (nome u_*)",
+            TableInventoryClassification.SqlSystem => "sistema SQL Server",
+            TableInventoryClassification.ApplicationOrUnknown => "aplicação / desconhecido",
+            _ => string.IsNullOrWhiteSpace(code) ? "(n/d)" : code
+        };
+    }
+
+    /// <summary>
+    /// Traduz dumps antigos (nomes de coluna) para rótulos do Framework PHC.
+    /// </summary>
+    private static string? FormatDefinitionForDisplay(string kind, string? text, string? objectName = null)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return text;
+        }
+
+        if (string.Equals(kind, "phc.event", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(kind, "phc.web_event", StringComparison.OrdinalIgnoreCase))
+        {
+            return PhcKnowledgeScanner.Collectors.Phc.PhcEventPresentation.FormatLegacyDump(text);
+        }
+
+        if (string.Equals(kind, "phc.user_rule", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(kind, "phc.web_user_rule", StringComparison.OrdinalIgnoreCase))
+        {
+            return PhcKnowledgeScanner.Collectors.Phc.PhcUserRulePresentation.FormatLegacyDump(text);
+        }
+
+        if (string.Equals(kind, "phc.default_value", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(kind, "phc.web_default_value", StringComparison.OrdinalIgnoreCase))
+        {
+            return PhcKnowledgeScanner.Collectors.Phc.PhcDefaultValuePresentation.FormatLegacyDump(text);
+        }
+
+        if (string.Equals(kind, "phc.user_field", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(kind, "phc.campo_definition", StringComparison.OrdinalIgnoreCase))
+        {
+            return PhcKnowledgeScanner.Collectors.Phc.PhcUserFieldPresentation.FormatLegacyDump(text);
+        }
+
+        if (string.Equals(kind, "phc.info_panel", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(kind, "phc.info_panel_page", StringComparison.OrdinalIgnoreCase))
+        {
+            return PhcKnowledgeScanner.Collectors.Phc.PhcInfoPanelPresentation.FormatLegacyDump(text);
+        }
+
+        if (string.Equals(kind, ObjectKind.Table, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(kind, ObjectKind.View, StringComparison.OrdinalIgnoreCase))
+        {
+            return FormatTableOrViewMetadataDisplay(kind, text, objectName);
+        }
+
+        if (!string.Equals(kind, "phc.custom_screen", StringComparison.OrdinalIgnoreCase))
+        {
+            return text;
+        }
+
+        if (!text.Contains("* FORMB", StringComparison.Ordinal)
+            && !text.Contains("* ecran:", StringComparison.Ordinal))
+        {
+            return text;
+        }
+
+        string? stamp = null, ecran = null, ecrannm = null, nome = null, tabela = null,
+            descricao = null, defeito = null, ordem = null, estado = null;
+        foreach (var raw in text.Split('\n'))
+        {
+            var line = raw.TrimEnd('\r');
+            if (!line.StartsWith('*'))
+            {
+                continue;
+            }
+
+            var body = line.TrimStart('*').Trim();
+            var idx = body.IndexOf(':');
+            if (idx <= 0)
+            {
+                continue;
+            }
+
+            var key = body[..idx].Trim();
+            var val = body[(idx + 1)..].Trim();
+            switch (key.ToLowerInvariant())
+            {
+                case "stamp": stamp = val; break;
+                case "ecran": ecran = val; break;
+                case "ecrannm": ecrannm = val; break;
+                case "nome": nome = val; break;
+                case "tabela": tabela = val; break;
+                case "descricao": descricao = val; break;
+                case "defeito": defeito = val; break;
+                case "ordem": ordem = val; break;
+                case "estado": estado = val; break;
+            }
+        }
+
+        static string SimNao(string? v) =>
+            string.IsNullOrWhiteSpace(v) ? "Não"
+            : v.Equals("True", StringComparison.OrdinalIgnoreCase)
+              || v.Equals("1", StringComparison.Ordinal)
+              || v.Equals(".T.", StringComparison.OrdinalIgnoreCase)
+                ? "Sim" : "Não";
+
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("Personalização de ecrã — Framework PHC (Supervisor → Ecrãs Personalizados)");
+        sb.AppendLine("Origem: dbo.formb");
+        sb.AppendLine();
+        sb.AppendLine($"Nome: {(string.IsNullOrWhiteSpace(nome) ? "(sem nome)" : nome)}");
+        sb.AppendLine(
+            string.IsNullOrWhiteSpace(ecrannm)
+                ? $"Ecrã principal: {(string.IsNullOrWhiteSpace(ecran) ? "(n/d)" : ecran)}"
+                : $"Ecrã principal: {ecran} — {ecrannm}");
+        sb.AppendLine(
+            string.IsNullOrWhiteSpace(tabela)
+                ? "Tabela / tipo de documento: (não definido neste registo)"
+                : $"Tabela / tipo de documento: {tabela}");
+        sb.AppendLine(
+            string.IsNullOrWhiteSpace(descricao)
+                ? "Descrição: (vazia)"
+                : $"Descrição: {descricao}");
+        sb.AppendLine($"Desenho por defeito: {SimNao(defeito)}");
+        if (!string.IsNullOrWhiteSpace(ordem))
+        {
+            sb.AppendLine($"Ordem de activação: {ordem}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(estado))
+        {
+            sb.AppendLine($"Estado: {estado}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(stamp))
+        {
+            sb.AppendLine($"Stamp: {stamp.Replace(',', '.')}");
+        }
+
+        sb.AppendLine();
+        sb.AppendLine(
+            "Nota: esta recolha só tinha metadados FORMB. Faça nova recolha para listar aqui os objectos FORMC (controlos e código).");
+        return sb.ToString();
+    }
+
+    private async Task<string> AppendLinkedFormcChildrenAsync(string parentObjectId, string text)
+    {
+        try
+        {
+            var all = await _inventoryService.SearchObjectsAsync(null, null);
+            var children = all
+                .Where(o => string.Equals(o.ParentObjectId, parentObjectId, StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(o.ParentObjectId, parentObjectId.Replace(',', '.'), StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(o.ParentObjectId, parentObjectId.Replace('.', ','), StringComparison.OrdinalIgnoreCase))
+                .OrderBy(o => o.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            // idustamp no summary pode apontar para o formb mesmo sem parent_object_id normalizado
+            if (children.Count == 0)
+            {
+                var stamp = parentObjectId.Contains(':')
+                    ? parentObjectId[(parentObjectId.IndexOf(':') + 1)..]
+                    : parentObjectId;
+                var stampDot = stamp.Replace(',', '.');
+                var stampComma = stamp.Replace('.', ',');
+                children = all
+                    .Where(o => string.Equals(o.Kind, "phc.hidden_grid", StringComparison.OrdinalIgnoreCase)
+                                && (o.SummaryJson?.Contains(stampDot, StringComparison.OrdinalIgnoreCase) == true
+                                    || o.SummaryJson?.Contains(stampComma, StringComparison.OrdinalIgnoreCase) == true))
+                    .OrderBy(o => o.Name, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
+
+            if (children.Count == 0)
+            {
+                return text;
+            }
+
+            var sb = new System.Text.StringBuilder(text.TrimEnd());
+            sb.AppendLine();
+            sb.AppendLine();
+            sb.AppendLine("================================================================================");
+            sb.AppendLine($"Objectos ligados já recolhidos — {children.Count} (parcial; nova recolha traz o inventário FORMC completo)");
+            sb.AppendLine("================================================================================");
+            var i = 0;
+            foreach (var child in children)
+            {
+                i++;
+                sb.AppendLine();
+                sb.AppendLine($"[{i}] {child.Name}");
+                if (!string.IsNullOrWhiteSpace(child.DefinitionArtifactId))
+                {
+                    var childText = await _inventoryService.GetArtifactTextAsync(child.DefinitionArtifactId);
+                    if (!string.IsNullOrWhiteSpace(childText))
+                    {
+                        foreach (var line in childText.Replace("\r\n", "\n").Split('\n'))
+                        {
+                            sb.AppendLine("    " + line);
+                        }
+                    }
+                }
+            }
+
+            return sb.ToString();
+        }
+        catch
+        {
+            return text;
+        }
+    }
 
     internal void OnProgress(ScanProgressEvent progress)
     {
@@ -1688,6 +2438,111 @@ public partial class MainWindow : Window
     private sealed record ObjectListItem(string ObjectId, string Display);
 
     private sealed record InventoryTableListItem(string ObjectId, string Display);
+
+    /// <summary>Linha da grelha Análise (declaradas PHC + derivadas SQL).</summary>
+    private sealed record AnalysisRelationRow(
+        string Layer,
+        string RelationType,
+        string FromObjectId,
+        string ToObjectId,
+        string Confidence,
+        string ValidationState,
+        string Explanation)
+    {
+        public static AnalysisRelationRow FromDeclared(DeclaredRelationRecord d)
+        {
+            var from = FormatDeclaredEndpoint(d.FromTableName, d.FromTable, d.FromObjectId);
+            var to = FormatDeclaredEndpoint(d.ToTableName, d.ToTable, d.ToObjectId);
+            var tipo = string.Equals(d.SourceType, DeclaredRelationSourceTypes.PhcRel, StringComparison.OrdinalIgnoreCase)
+                ? "dbo.rel"
+                : string.Equals(d.SourceType, DeclaredRelationSourceTypes.PhcDtl, StringComparison.OrdinalIgnoreCase)
+                    ? "dbo.dtl"
+                    : d.SourceType;
+            var confidence = d.CorrespondenceKind switch
+            {
+                DeclaredRelationCorrespondenceKind.Exact => "Exacta",
+                DeclaredRelationCorrespondenceKind.Probable => "Provável",
+                _ => "—"
+            };
+            var validation = FormatDeclaredValidation(d.FromTableResolution, d.ToTableResolution);
+            var expr = string.IsNullOrWhiteSpace(d.OriginalExpression)
+                ? "(sem expressão)"
+                : d.OriginalExpression.Replace('\r', ' ').Replace('\n', ' ').Trim();
+            if (expr.Length > 180)
+            {
+                expr = expr[..177] + "…";
+            }
+
+            return new AnalysisRelationRow(
+                "Declarada",
+                tipo,
+                from,
+                to,
+                confidence,
+                validation,
+                expr);
+        }
+
+        public static AnalysisRelationRow FromDerived(DerivedRelationRecord r)
+        {
+            var layer = r.Layer switch
+            {
+                KnowledgeLayer.Fact => "Facto",
+                KnowledgeLayer.Relation => "Derivada",
+                KnowledgeLayer.Inference => "Inferência",
+                _ => r.Layer.ToString()
+            };
+            var confidence = r.Confidence is null ? "—" : r.Confidence.Value.ToString("0.##");
+            var explanation = string.IsNullOrWhiteSpace(r.Explanation)
+                ? (string.IsNullOrWhiteSpace(r.Evidence) ? "—" : r.Evidence)
+                : r.Explanation;
+            if (explanation.Length > 180)
+            {
+                explanation = explanation[..177] + "…";
+            }
+
+            return new AnalysisRelationRow(
+                layer,
+                r.RelationType,
+                StripTablePrefix(r.FromObjectId),
+                StripTablePrefix(r.ToObjectId),
+                confidence,
+                string.IsNullOrWhiteSpace(r.ValidationState) ? "—" : r.ValidationState,
+                explanation);
+        }
+
+        private static string FormatDeclaredEndpoint(string? name, string raw, string? objectId)
+        {
+            if (!string.IsNullOrWhiteSpace(name))
+            {
+                return name;
+            }
+
+            if (!string.IsNullOrWhiteSpace(objectId))
+            {
+                return StripTablePrefix(objectId);
+            }
+
+            return string.IsNullOrWhiteSpace(raw) ? "(n/d)" : raw;
+        }
+
+        private static string FormatDeclaredValidation(
+            TableReferenceResolution from,
+            TableReferenceResolution to)
+        {
+            static string One(TableReferenceResolution r) => r switch
+            {
+                TableReferenceResolution.Resolved => "ok",
+                TableReferenceResolution.Ambiguous => "ambígua",
+                TableReferenceResolution.Unresolved => "não resolvida",
+                _ => r.ToString()
+            };
+
+            return $"de:{One(from)} → para:{One(to)}";
+        }
+
+        private static string StripTablePrefix(string id) => UiTableNames.StripDefaultSchema(id);
+    }
 
     private sealed class ExplorerGroup : System.ComponentModel.INotifyPropertyChanged
     {

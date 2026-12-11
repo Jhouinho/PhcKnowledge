@@ -36,6 +36,8 @@ public static class ScannerCapabilityCatalog
         Cap(CategoryPhcCustomizations, KnownOperations.PhcCssjs, "phc.customizations", "CSS/JS (opcional)."),
         Cap(CategoryPhcCustomizations, KnownOperations.PhcFormc, "phc.customizations", "FORMC (opcional)."),
         Cap(CategoryPhcCustomizations, KnownOperations.PhcFormb, "phc.customizations", "FORMB (opcional)."),
+        Cap(CategoryPhcCustomizations, KnownOperations.PhcPdu, "phc.customizations", "PDU — painéis de informação (opcional)."),
+        Cap(CategoryPhcCustomizations, KnownOperations.PhcPdup, "phc.customizations", "PDUP — páginas de painéis de informação (opcional)."),
         Cap(CategoryPhcCustomizations, KnownOperations.PhcFtu, "phc.customizations", "FTU (opcional).")
     ];
 

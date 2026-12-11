@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Inventory\Data\phc_official_tables.txt" />
+  </ItemGroup>
+
 </Project>

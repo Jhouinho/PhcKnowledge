@@ -499,6 +499,8 @@ public sealed class ObjectIndexProjectorTests
     [InlineData(ObjectKind.PhcWebCssJs, "phc.customizations", "cssjs", KnownOperations.PhcCssjs)]
     [InlineData(ObjectKind.PhcHiddenGrid, "phc.customizations", "formc", KnownOperations.PhcFormc)]
     [InlineData(ObjectKind.PhcCustomScreen, "phc.customizations", "formb", KnownOperations.PhcFormb)]
+    [InlineData(ObjectKind.PhcInfoPanel, "phc.customizations", "pdu", KnownOperations.PhcPdu)]
+    [InlineData(ObjectKind.PhcInfoPanelPage, "phc.customizations", "pdup", KnownOperations.PhcPdup)]
     [InlineData(ObjectKind.PhcUserTsqlFunction, "phc.customizations", "ftu", KnownOperations.PhcFtu)]
     [InlineData(ObjectKind.PhcUserTsqlFunction, "phc.customizations", "sys.objects", KnownOperations.PhcFtu)]
     public void Project_Emits_Valid_IKP_For_Every_Emitted_Object_Kind(

@@ -8,15 +8,15 @@ namespace PhcKnowledgeScanner.Desktop;
 
 internal static class DashboardPresenter
 {
-    private static readonly Brush PanelInner = Brush("#0F1218");
-    private static readonly Brush Accent = Brush("#E8A838");
-    private static readonly Brush AccentSoft = Brush("#B8842A");
-    private static readonly Brush Ok = Brush("#5ECF8E");
-    private static readonly Brush Warn = Brush("#E8B86D");
-    private static readonly Brush Danger = Brush("#E86A6A");
-    private static readonly Brush Muted = Brush("#8B93A7");
-    private static readonly Brush Text = Brush("#F1F3F7");
-    private static readonly Brush BarTrack = Brush("#242B36");
+    private static readonly Brush PanelInner = Brush("#1D2530");
+    private static readonly Brush Accent = Brush("#71A9D6");
+    private static readonly Brush AccentSoft = Brush("#A8C8E4");
+    private static readonly Brush Ok = Brush("#73C7A0");
+    private static readonly Brush Warn = Brush("#E4B66C");
+    private static readonly Brush Danger = Brush("#DF8585");
+    private static readonly Brush Muted = Brush("#8D9AAA");
+    private static readonly Brush Text = Brush("#E8EDF3");
+    private static readonly Brush BarTrack = Brush("#222C38");
 
     private static readonly HashSet<string> PersonalizationKinds = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -33,6 +33,8 @@ internal static class DashboardPresenter
         ObjectKind.PhcWebCssJs,
         ObjectKind.PhcHiddenGrid,
         ObjectKind.PhcCustomScreen,
+        ObjectKind.PhcInfoPanel,
+        ObjectKind.PhcInfoPanelPage,
         ObjectKind.PhcUserTsqlFunction
     };
 
@@ -52,24 +54,43 @@ internal static class DashboardPresenter
         TextBlock badge,
         Border badgeBorder,
         Panel kpi,
+        TextBlock captureSummary,
+        Panel topColumns,
+        Panel junkTables,
+        TextBlock junkSummary,
         Panel chartActivity,
         Panel chartPersonalizations,
         Panel chartStructure,
         TextBlock issuesSummary,
-        ItemsControl issues)
+        ItemsControl issues,
+        TextBlock? usageHeadline = null,
+        TextBlock? usageNarrative = null,
+        Panel? usageAlerts = null,
+        Panel? usageSignals = null,
+        Panel? usageModules = null,
+        Panel? usageVolumes = null,
+        TextBlock? usageConfidence = null)
     {
         installation.Text = "Sem recolha ativa";
         status.Text = "Ligue-se a uma instalação e execute a recolha para ver o resumo.";
         badge.Text = "Aguardando";
         badge.Foreground = Muted;
-        badgeBorder.Background = Brush("#1E293B");
+        badgeBorder.Background = Brush("#222C38");
+        captureSummary.Text = "Execute uma recolha para ver o resumo.";
+        junkSummary.Text =
+            "Inclui BACKUP%, cópias/testes e tabelas físicas ausentes do dbo.dic. Exclui pacotes conhecidos (ex.: Syslog KApps / u_kapps*).";
         kpi.Children.Clear();
+        topColumns.Children.Clear();
+        junkTables.Children.Clear();
         chartActivity.Children.Clear();
         chartPersonalizations.Children.Clear();
         chartStructure.Children.Clear();
+        topColumns.Children.Add(MutedNote("Sem dados — recolha em falta ou sem contagens de colunas."));
+        junkTables.Children.Add(MutedNote("Sem dados."));
         chartActivity.Children.Add(MutedNote("Sem dados."));
         chartPersonalizations.Children.Add(MutedNote("Sem dados."));
         chartStructure.Children.Add(MutedNote("Sem dados."));
+        ClearUsage(usageHeadline, usageNarrative, usageAlerts, usageSignals, usageModules, usageVolumes, usageConfidence);
         issuesSummary.Text = "";
         issues.ItemsSource = null;
     }
@@ -83,12 +104,23 @@ internal static class DashboardPresenter
         TextBlock badge,
         Border badgeBorder,
         Panel kpi,
+        TextBlock captureSummary,
+        Panel topColumns,
+        Panel junkTables,
+        TextBlock junkSummary,
         Panel chartActivity,
         Panel chartPersonalizations,
         Panel chartStructure,
         TextBlock issuesSummary,
         ItemsControl issues,
-        Func<string, string> friendlyKind)
+        Func<string, string> friendlyKind,
+        TextBlock? usageHeadline = null,
+        TextBlock? usageNarrative = null,
+        Panel? usageAlerts = null,
+        Panel? usageSignals = null,
+        Panel? usageModules = null,
+        Panel? usageVolumes = null,
+        TextBlock? usageConfidence = null)
     {
         installation.Text = summary.InstallationLabel;
         status.Text =
@@ -103,23 +135,53 @@ internal static class DashboardPresenter
         var counts = summary.ObjectCounts;
         var total = counts.Values.Sum();
         var personalizationTotal = counts.Where(kv => PersonalizationKinds.Contains(kv.Key)).Sum(kv => kv.Value);
-        var structureTotal = counts.Where(kv => StructureKinds.Contains(kv.Key)).Sum(kv => kv.Value);
         var tables = CountOf(counts, ObjectKind.Table);
-        var userFields = CountOf(counts, ObjectKind.PhcUserField);
+        // Excluir u_* em BACKUP%/BAK* do KPI (mesmo critério do Explorador/export).
+        var userFields = objects.Count(o =>
+            string.Equals(o.Kind, ObjectKind.PhcUserField, StringComparison.OrdinalIgnoreCase)
+            && !DatabaseJunkHeuristics.IsUserFieldOnBackupTable(o));
         var events = CountOf(counts, ObjectKind.PhcEvent) + CountOf(counts, ObjectKind.PhcWebEvent);
         var rules = CountOf(counts, ObjectKind.PhcUserRule) + CountOf(counts, ObjectKind.PhcWebUserRule);
+        var hiddenGrids = CountOf(counts, ObjectKind.PhcHiddenGrid);
+        var infoPanels = CountOf(counts, ObjectKind.PhcInfoPanel) + CountOf(counts, ObjectKind.PhcInfoPanelPage);
+        var health = DatabaseHealthAnalytics.Build(objects);
+
+        captureSummary.Text =
+            $"Recolhidos {total:N0} objectos · {personalizationTotal:N0} personalizações · " +
+            $"{tables:N0} tabelas · {userFields:N0} campos u_* · {events:N0} eventos · {rules:N0} regras" +
+            (hiddenGrids > 0 ? $" · {hiddenGrids:N0} grelhas ocultas" : string.Empty) +
+            (infoPanels > 0 ? $" · {infoPanels:N0} painéis info" : string.Empty) +
+            $". Catálogo PHC: {health.OfficialTableHits:N0} oficiais · {health.CustomTableCount:N0} u_* · " +
+            $"{health.UnknownTableCount:N0} não classificadas. " +
+            (summary.ErrorCount > 0
+                ? $"Atenção: {summary.ErrorCount} erro(s) e {summary.WarningCount} aviso(s) na recolha."
+                : summary.WarningCount > 0
+                    ? $"{summary.WarningCount} aviso(s) na recolha."
+                    : "Recolha sem erros.");
 
         kpi.Children.Clear();
         kpi.Children.Add(KpiCard("Objetos", total.ToString("N0"), "Inventário total", Accent));
         kpi.Children.Add(KpiCard("Personalizações", personalizationTotal.ToString("N0"), "Código / config PHC", AccentSoft));
-        kpi.Children.Add(KpiCard("Tabelas u_*", tables.ToString("N0"), "Só custom (não PHC standard)", Ok));
-        kpi.Children.Add(KpiCard("Campos u_*", userFields.ToString("N0"), "Colunas de utilizador", Brush("#A78BFA")));
+        kpi.Children.Add(KpiCard("Tabelas", tables.ToString("N0"), $"{health.CustomTableCount} u_* · {health.UnknownTableCount} outras", Ok));
+        kpi.Children.Add(KpiCard("Campos u_*", userFields.ToString("N0"), "Colunas de utilizador", Brush("#A8C8E4")));
         kpi.Children.Add(KpiCard("Eventos + regras", (events + rules).ToString("N0"), $"{events} eventos · {rules} regras", Warn));
         kpi.Children.Add(KpiCard(
-            "Avisos / erros",
-            $"{summary.WarningCount} / {summary.ErrorCount}",
-            summary.ErrorCount > 0 ? "Há falhas na recolha" : "Recolha sem erros",
-            summary.ErrorCount > 0 ? Danger : summary.WarningCount > 0 ? Warn : Ok));
+            "Lixo candidato",
+            health.JunkCandidates.Count.ToString("N0"),
+            FormatSize(health.JunkTotalSizeKb) + " estimados",
+            health.JunkCandidates.Count > 0 ? Danger : Ok));
+
+        RenderTopColumns(topColumns, health.TopTablesByColumnCount);
+        RenderJunk(junkTables, junkSummary, health);
+        RenderUsageProfile(
+            DatabaseUsageProfileAnalytics.Build(objects),
+            usageHeadline,
+            usageNarrative,
+            usageAlerts,
+            usageSignals,
+            usageModules,
+            usageVolumes,
+            usageConfidence);
 
         RenderActivityChart(chartActivity, objects, friendlyKind);
 
@@ -147,6 +209,389 @@ internal static class DashboardPresenter
         issues.ItemsSource = issueLines.Count == 0
             ? new[] { "Sem avisos ou falhas nesta recolha." }
             : issueLines;
+    }
+
+    private static void RenderTopColumns(Panel host, IReadOnlyList<TableColumnLoadItem> rows)
+    {
+        host.Children.Clear();
+        if (rows.Count == 0)
+        {
+            host.Children.Add(MutedNote("Sem contagens de colunas. Execute uma nova recolha (inventário de tabelas enriquecido)."));
+            return;
+        }
+
+        host.Children.Add(new TextBlock
+        {
+            Text = $"Limite PHC: {SqlServerTableLimits.MaxColumns} campos/tabela · verde abaixo de 50% · amarelo ≥50% · laranja ≥75% · vermelho ≥90%",
+            Foreground = Muted,
+            FontSize = 11,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 10)
+        });
+
+        var max = Math.Max(1, rows.Max(r => r.ColumnCount));
+        foreach (var row in rows)
+        {
+            var alertBrush = AlertBrush(row.Alert);
+            var header = new DockPanel { Margin = new Thickness(0, 0, 0, 3) };
+            var right = new TextBlock
+            {
+                Text = $"{row.ColumnCount:N0} cols · u_* {row.UserFieldCount:N0} · {row.PercentOfLimit:0}%",
+                Foreground = alertBrush,
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 11,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            DockPanel.SetDock(right, Dock.Right);
+            header.Children.Add(right);
+            header.Children.Add(new TextBlock
+            {
+                Text = UiTableNames.Format(row.Schema, row.Table),
+                Foreground = Text,
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 12,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            host.Children.Add(header);
+
+            var fillHost = new Grid { Height = 10 };
+            fillHost.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(row.ColumnCount, 0.001), GridUnitType.Star) });
+            fillHost.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(max - row.ColumnCount, 0.001), GridUnitType.Star) });
+            var fill = new Border { Background = alertBrush, CornerRadius = new CornerRadius(3) };
+            Grid.SetColumn(fill, 0);
+            fillHost.Children.Add(fill);
+            host.Children.Add(new Border
+            {
+                Background = BarTrack,
+                CornerRadius = new CornerRadius(3),
+                Margin = new Thickness(0, 0, 0, 10),
+                Child = fillHost
+            });
+        }
+    }
+
+    private static void ClearUsage(
+        TextBlock? headline,
+        TextBlock? narrative,
+        Panel? alerts,
+        Panel? signals,
+        Panel? modules,
+        Panel? volumes,
+        TextBlock? confidence)
+    {
+        if (headline is not null)
+        {
+            headline.Text = "Sem perfil — execute uma recolha.";
+        }
+
+        if (narrative is not null)
+        {
+            narrative.Text = string.Empty;
+        }
+
+        if (confidence is not null)
+        {
+            confidence.Text = string.Empty;
+        }
+
+        alerts?.Children.Clear();
+        signals?.Children.Clear();
+        modules?.Children.Clear();
+        volumes?.Children.Clear();
+        modules?.Children.Add(MutedNote("Sem dados."));
+        volumes?.Children.Add(MutedNote("Sem dados."));
+    }
+
+    private static void RenderUsageProfile(
+        DatabaseUsageProfile profile,
+        TextBlock? headline,
+        TextBlock? narrative,
+        Panel? alerts,
+        Panel? signals,
+        Panel? modules,
+        Panel? volumes,
+        TextBlock? confidence)
+    {
+        if (headline is null || narrative is null || signals is null || modules is null || volumes is null)
+        {
+            return;
+        }
+
+        headline.Text = profile.Headline;
+        narrative.Text = profile.Narrative;
+        if (confidence is not null)
+        {
+            confidence.Text =
+                $"Personalização {profile.PersonalizationScore}/100 · {profile.ConfidenceNote}";
+        }
+
+        if (alerts is not null)
+        {
+            alerts.Children.Clear();
+            if (profile.ConsistencyAlerts.Count > 0)
+            {
+                alerts.Children.Add(new TextBlock
+                {
+                    Text = "Alertas de inconsistência",
+                    Foreground = Danger,
+                    FontWeight = FontWeights.SemiBold,
+                    FontSize = 13,
+                    Margin = new Thickness(0, 0, 0, 8)
+                });
+                foreach (var alert in profile.ConsistencyAlerts.Take(8))
+                {
+                    alerts.Children.Add(new Border
+                    {
+                        Background = Brush("#2A1A1A"),
+                        BorderBrush = Brush("#5A3030"),
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(6),
+                        Padding = new Thickness(12, 8, 12, 8),
+                        Margin = new Thickness(0, 0, 0, 8),
+                        Child = new StackPanel
+                        {
+                            Children =
+                            {
+                                new TextBlock
+                                {
+                                    Text = alert.Title,
+                                    Foreground = Danger,
+                                    FontWeight = FontWeights.SemiBold,
+                                    FontSize = 12,
+                                    TextWrapping = TextWrapping.Wrap
+                                },
+                                new TextBlock
+                                {
+                                    Text = alert.Detail,
+                                    Foreground = SoftOrMuted(),
+                                    FontSize = 11,
+                                    TextWrapping = TextWrapping.Wrap,
+                                    Margin = new Thickness(0, 4, 0, 0)
+                                }
+                            }
+                        }
+                    });
+                }
+            }
+        }
+
+        signals.Children.Clear();
+        foreach (var signal in profile.Signals.Take(5))
+        {
+            signals.Children.Add(new TextBlock
+            {
+                Text = "·  " + signal,
+                Foreground = SoftOrMuted(),
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 4)
+            });
+        }
+
+        modules.Children.Clear();
+        var visibleModules = profile.Modules
+            .Where(m => m.Signal is ModuleUsageSignal.Active or ModuleUsageSignal.PresentEmpty)
+            .OrderByDescending(m => m.Signal == ModuleUsageSignal.Active)
+            .ThenByDescending(m => m.RowCount)
+            .ToList();
+        if (visibleModules.Count == 0)
+        {
+            modules.Children.Add(MutedNote("Sem áreas com tabelas marcadoras."));
+        }
+
+        foreach (var mod in visibleModules)
+        {
+            var active = mod.Signal == ModuleUsageSignal.Active;
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+            var status = new TextBlock
+            {
+                Text = active ? "Activo" : "Sem movimento",
+                Foreground = active ? Ok : Warn,
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            DockPanel.SetDock(status, Dock.Right);
+            row.Children.Add(status);
+            row.Children.Add(new StackPanel
+            {
+                Children =
+                {
+                    new TextBlock
+                    {
+                        Text = mod.Area,
+                        Foreground = Text,
+                        FontWeight = FontWeights.SemiBold,
+                        FontSize = 13
+                    },
+                    new TextBlock
+                    {
+                        Text = active
+                            ? $"{mod.RowCount:N0} linhas · {FormatSize(mod.SizeKb)}"
+                            : string.Join(", ", mod.MarkerTables),
+                        Foreground = Muted,
+                        FontSize = 11,
+                        Margin = new Thickness(0, 2, 0, 0)
+                    }
+                }
+            });
+            modules.Children.Add(row);
+        }
+
+        volumes.Children.Clear();
+        if (profile.TopByRows.Count == 0)
+        {
+            volumes.Children.Add(MutedNote("Sem volumes de negócio para mostrar."));
+            return;
+        }
+
+        var maxRows = Math.Max(1L, profile.TopByRows.Max(v => v.RowCount));
+        foreach (var vol in profile.TopByRows.Take(8))
+        {
+            var head = new DockPanel { Margin = new Thickness(0, 0, 0, 2) };
+            var qty = new TextBlock
+            {
+                Text = vol.RowCount.ToString("N0"),
+                Foreground = AccentSoft,
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 12,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            DockPanel.SetDock(qty, Dock.Right);
+            head.Children.Add(qty);
+            head.Children.Add(new TextBlock
+            {
+                Text = $"{vol.Table}",
+                Foreground = Text,
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 13
+            });
+            volumes.Children.Add(head);
+            volumes.Children.Add(new TextBlock
+            {
+                Text = $"{vol.Area} · {FormatSize(vol.SizeKb)}",
+                Foreground = Muted,
+                FontSize = 11,
+                Margin = new Thickness(0, 0, 0, 4)
+            });
+
+            var fillHost = new Grid { Height = 6, Margin = new Thickness(0, 0, 0, 12) };
+            fillHost.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(Math.Max(vol.RowCount, 0.001), GridUnitType.Star)
+            });
+            fillHost.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(Math.Max(maxRows - vol.RowCount, 0.001), GridUnitType.Star)
+            });
+            var fill = new Border { Background = Accent, CornerRadius = new CornerRadius(2) };
+            Grid.SetColumn(fill, 0);
+            fillHost.Children.Add(fill);
+            volumes.Children.Add(new Border
+            {
+                Background = BarTrack,
+                CornerRadius = new CornerRadius(2),
+                Child = fillHost
+            });
+        }
+    }
+
+    private static Brush SoftOrMuted() => Brush("#B8C4D0");
+
+    private static void RenderJunk(Panel host, TextBlock summary, DatabaseHealthReport health)
+    {
+        host.Children.Clear();
+        if (health.JunkCandidates.Count == 0)
+        {
+            summary.Text = "Nenhum candidato a lixo detectado com as heurísticas actuais.";
+            host.Children.Add(MutedNote("Nada a assinalar."));
+            return;
+        }
+
+        var parts = new List<string>
+        {
+            $"{health.JunkCandidates.Count:N0} candidato(s)",
+            $"total {FormatSize(health.JunkTotalSizeKb)}"
+        };
+        if (health.BackupPrefixTableCount > 0)
+        {
+            parts.Add($"{health.BackupPrefixTableCount:N0} BACKUP% ({FormatSize(health.BackupPrefixTotalSizeKb)})");
+        }
+
+        if (health.InstallationDictionaryAvailable)
+        {
+            parts.Add(
+                health.MissingFromInstallationDictionaryCount > 0
+                    ? $"{health.MissingFromInstallationDictionaryCount:N0} fora do dbo.dic ({FormatSize(health.MissingFromInstallationDictionarySizeKb)})"
+                    : "dbo.dic: todas as tabelas físicas estão no dicionário");
+        }
+        else
+        {
+            parts.Add("dbo.dic ainda não cruzado — execute nova recolha");
+        }
+
+        summary.Text = string.Join(" · ", parts);
+
+        foreach (var item in health.JunkCandidates.Take(60))
+        {
+            var isBackup = DatabaseJunkHeuristics.IsBackupPrefixTable(item.Table);
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            var size = new TextBlock
+            {
+                Text = FormatSize(item.SizeKb),
+                Foreground = isBackup ? Danger : Warn,
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 12,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(12, 0, 0, 0)
+            };
+            DockPanel.SetDock(size, Dock.Right);
+            row.Children.Add(size);
+            row.Children.Add(new TextBlock
+            {
+                Text = UiTableNames.Format(item.Schema, item.Table),
+                Foreground = Text,
+                FontSize = 12,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            host.Children.Add(row);
+        }
+
+        if (health.JunkCandidates.Count > 60)
+        {
+            host.Children.Add(MutedNote($"… e mais {health.JunkCandidates.Count - 60} tabelas."));
+        }
+    }
+
+    private static Brush AlertBrush(ColumnLoadAlertLevel level) => level switch
+    {
+        ColumnLoadAlertLevel.Critical => Danger,
+        ColumnLoadAlertLevel.High => Brush("#FB923C"),
+        ColumnLoadAlertLevel.Watch => Warn,
+        _ => Ok
+    };
+
+    private static string FormatSize(long? sizeKb)
+    {
+        if (sizeKb is null or < 0)
+        {
+            return "tamanho n/d";
+        }
+
+        if (sizeKb < 1024)
+        {
+            return $"{sizeKb:N0} KB";
+        }
+
+        var mb = sizeKb.Value / 1024.0;
+        if (mb < 1024)
+        {
+            return $"{mb:N1} MB";
+        }
+
+        return $"{mb / 1024.0:N2} GB";
     }
 
     private static void RenderActivityChart(
@@ -371,9 +816,9 @@ internal static class DashboardPresenter
         return new Border
         {
             Background = PanelInner,
-            BorderBrush = Brush("#2A3140"),
+            BorderBrush = Brush("#2B3542"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(14),
+            CornerRadius = new CornerRadius(11),
             Padding = new Thickness(16),
             Margin = new Thickness(0, 0, 10, 10),
             Child = content
@@ -391,18 +836,18 @@ internal static class DashboardPresenter
     {
         if (summary.ErrorCount > 0)
         {
-            return ("Com erros", Danger, Brush("#2A1515"));
+            return ("Com erros", Danger, Brush("#2A1818"));
         }
 
         if (summary.WarningCount > 0)
         {
-            return ("Com avisos", Warn, Brush("#2A2114"));
+            return ("Com avisos", Warn, Brush("#2A2414"));
         }
 
         return summary.Status.ToLowerInvariant() switch
         {
             "analyzed" or "succeeded" or "completed" => ("OK", Ok, Brush("#1A2A20")),
-            _ => (summary.Status, Accent, Brush("#2A2418"))
+            _ => (summary.Status, Accent, Brush("#1A2A38"))
         };
     }
 
