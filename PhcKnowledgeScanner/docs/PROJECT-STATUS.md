@@ -219,7 +219,7 @@ Trabalho na PR [#50](https://github.com/Jhouinho/PhcKnowledge/pull/50) (`feature
 
 ### Implementado nesta linha
 
-- Probe SELECT-only no inventário SQL: `SX.cor` / `SX.tam`, catálogos `SGC` / `SGT`, `SL.lote`, `ST.usalote` → objecto `phc.stock_dimensions`.
+- Probe SELECT-only com `EXISTS` (sem `COUNT_BIG`) no inventário SQL: `SX.cor` / `SX.tam`, catálogos `SGC` / `SGT`, `SL.lote`, `ST.usalote` → objecto `phc.stock_dimensions`; evidência booleana no tooltip.
 - Dashboard: **uma frase** por instalação com os sinais usados (ex.: `Esta instalação usa cores, tamanhos e lotes.`); oculta se nenhum sinal estiver activo; lotes com a mesma regra que cores e tamanhos.
 - Dashboard adicional (mesma PR): perfil de utilização, alertas de consistência, candidatos a lixo (excl. Syslog KApps), carga de colunas vs limite 255.
 - Login partilhado Desktop, layouts Inventário/Explorador, apresentação PHC (eventos, regras, campos, PDU, grelhas ocultas).

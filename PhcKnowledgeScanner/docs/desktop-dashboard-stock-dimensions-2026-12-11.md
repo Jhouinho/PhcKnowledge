@@ -26,11 +26,11 @@ O **Dashboard** é a superfície de monitorização da captura no Desktop: lê o
 
 ## Dimensões de stock — probe na recolha
 
-Durante o inventário de tabelas (`SqlServerStructureCollector`), a recolha faz um probe **SELECT-only** e materializa o objecto `phc.stock_dimensions` (`ObjectId` estável: `phc.stock_dimensions:installation`).
+Durante o inventário de tabelas (`SqlServerStructureCollector`), a recolha faz um probe **SELECT-only com `EXISTS`** (sem `COUNT_BIG`) e materializa o objecto `phc.stock_dimensions` (`ObjectId` estável: `phc.stock_dimensions:installation`). O tooltip mostra evidência booleana (ex.: «SX.cor com valor não vazio»), não totais.
 
 | Sinal | Evidência preferida | Tabelas / colunas |
 | --- | --- | --- |
-| Cores | Valores não vazios e/ou catálogo com linhas | `SX.cor`, `SGC` |
+| Cores | Valor não vazio e/ou catálogo com pelo menos uma linha | `SX.cor`, `SGC` |
 | Tamanhos | Idem | `SX.tam`, `SGT` |
 | Lotes | Idem (mesmo critério de «usado») | `SL.lote`, `ST.usalote` |
 

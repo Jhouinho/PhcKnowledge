@@ -20,7 +20,7 @@ O Scanner continua a ser uma aplicação independente do ponto de vista funciona
 
 ## Desktop — Dashboard e dimensões de stock
 
-Durante o inventário SQL, a recolha faz um probe read-only sobre `SX` / `SGC` / `SGT` / `SL` / `ST` e grava `phc.stock_dimensions`. O Dashboard mostra uma única frase por instalação, por exemplo `Esta instalação usa cores, tamanhos e lotes.`, só com os sinais detectados; se nenhum estiver activo, o aviso não aparece. Lotes seguem a mesma regra que cores e tamanhos.
+Durante o inventário SQL, a recolha faz um probe read-only com `EXISTS` (sem contagens totais) sobre `SX` / `SGC` / `SGT` / `SL` / `ST` e grava `phc.stock_dimensions`. O Dashboard mostra uma única frase por instalação, por exemplo `Esta instalação usa cores, tamanhos e lotes.`, só com os sinais detectados; se nenhum estiver activo, o aviso não aparece. Lotes seguem a mesma regra que cores e tamanhos.
 
 Detalhe: [Dashboard, dimensões de stock e monitorização](docs/desktop-dashboard-stock-dimensions-2026-12-11.md).
 

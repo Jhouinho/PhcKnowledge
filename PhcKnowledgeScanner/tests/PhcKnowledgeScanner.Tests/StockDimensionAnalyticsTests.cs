@@ -21,9 +21,9 @@ public class StockDimensionAnalyticsTests
             JsonSerializer.Serialize(new
             {
                 sourceNote = "probe",
-                colors = new { state = "used", evidence = "SX.cor preenchido em 12 linha(s)." },
+                colors = new { state = "used", evidence = "SX.cor com valor não vazio." },
                 sizes = new { state = "not_used", evidence = "SX.tam sem valores · SGT vazio." },
-                lots = new { state = "used", evidence = "SL.lote preenchido em 3 movimento(s)." }
+                lots = new { state = "used", evidence = "SL.lote com valor não vazio." }
             }),
             Now);
 

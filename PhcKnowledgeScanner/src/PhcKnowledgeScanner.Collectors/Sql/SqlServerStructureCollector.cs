@@ -401,28 +401,28 @@ public sealed class SqlServerStructureCollector : ICollector
     {
         try
         {
-            var sxCor = await CountNonEmptyStringAsync(connection, "sx", "cor", ct).ConfigureAwait(false);
-            var sxTam = await CountNonEmptyStringAsync(connection, "sx", "tam", ct).ConfigureAwait(false);
-            var sgcRows = await CountTableRowsAsync(connection, "sgc", ct).ConfigureAwait(false);
-            var sgtRows = await CountTableRowsAsync(connection, "sgt", ct).ConfigureAwait(false);
-            var slLote = await CountNonEmptyStringAsync(connection, "sl", "lote", ct).ConfigureAwait(false);
-            var stUsaLote = await CountTruthyBitAsync(connection, "st", "usalote", ct).ConfigureAwait(false);
+            var sxCor = await ExistsNonEmptyStringAsync(connection, "sx", "cor", ct).ConfigureAwait(false);
+            var sxTam = await ExistsNonEmptyStringAsync(connection, "sx", "tam", ct).ConfigureAwait(false);
+            var sgcHasRows = await ExistsAnyRowAsync(connection, "sgc", ct).ConfigureAwait(false);
+            var sgtHasRows = await ExistsAnyRowAsync(connection, "sgt", ct).ConfigureAwait(false);
+            var slLote = await ExistsNonEmptyStringAsync(connection, "sl", "lote", ct).ConfigureAwait(false);
+            var stUsaLote = await ExistsTruthyBitAsync(connection, "st", "usalote", ct).ConfigureAwait(false);
 
             var colors = BuildDimensionProbe(
-                valueHits: sxCor,
-                catalogRows: sgcRows,
+                valuePresent: sxCor,
+                catalogPresent: sgcHasRows,
                 valueSource: "SX.cor",
                 catalogSource: "SGC");
             var sizes = BuildDimensionProbe(
-                valueHits: sxTam,
-                catalogRows: sgtRows,
+                valuePresent: sxTam,
+                catalogPresent: sgtHasRows,
                 valueSource: "SX.tam",
                 catalogSource: "SGT");
             var lots = BuildLotsProbe(slLote, stUsaLote);
 
             var summary = JsonSerializer.Serialize(new
             {
-                sourceNote = "Probe SELECT: SX.cor/tam, SGC/SGT, SL.lote, ST.usalote.",
+                sourceNote = "Probe EXISTS/TOP 1: SX.cor/tam, SGC/SGT, SL.lote, ST.usalote.",
                 colors = new { state = colors.State, evidence = colors.Evidence },
                 sizes = new { state = sizes.State, evidence = sizes.Evidence },
                 lots = new { state = lots.State, evidence = lots.Evidence },
@@ -430,8 +430,8 @@ public sealed class SqlServerStructureCollector : ICollector
                 {
                     sxCorFilled = sxCor,
                     sxTamFilled = sxTam,
-                    sgcRows,
-                    sgtRows,
+                    sgcHasRows,
+                    sgtHasRows,
                     slLoteFilled = slLote,
                     stUsaLote
                 }
@@ -468,41 +468,41 @@ public sealed class SqlServerStructureCollector : ICollector
     private readonly record struct DimensionProbeResult(string State, string Evidence);
 
     private static DimensionProbeResult BuildDimensionProbe(
-        long? valueHits,
-        long? catalogRows,
+        bool? valuePresent,
+        bool? catalogPresent,
         string valueSource,
         string catalogSource)
     {
-        if (valueHits is null && catalogRows is null)
+        if (valuePresent is null && catalogPresent is null)
         {
             return new DimensionProbeResult(
                 "absent",
                 $"Sem {valueSource.Split('.')[0]} nem {catalogSource} na instalação.");
         }
 
-        if ((valueHits ?? 0) > 0 || (catalogRows ?? 0) > 0)
+        if (valuePresent is true || catalogPresent is true)
         {
             var parts = new List<string>();
-            if (valueHits is > 0)
+            if (valuePresent is true)
             {
-                parts.Add($"{valueSource} preenchido em {valueHits:N0} linha(s)");
+                parts.Add($"{valueSource} com valor não vazio");
             }
 
-            if (catalogRows is > 0)
+            if (catalogPresent is true)
             {
-                parts.Add($"{catalogSource} com {catalogRows:N0} entrada(s)");
+                parts.Add($"{catalogSource} com pelo menos uma linha");
             }
 
             return new DimensionProbeResult("used", string.Join(" · ", parts) + ".");
         }
 
         var present = new List<string>();
-        if (valueHits is not null)
+        if (valuePresent is not null)
         {
             present.Add($"{valueSource} sem valores");
         }
 
-        if (catalogRows is not null)
+        if (catalogPresent is not null)
         {
             present.Add($"{catalogSource} vazio");
         }
@@ -510,7 +510,7 @@ public sealed class SqlServerStructureCollector : ICollector
         return new DimensionProbeResult("not_used", string.Join(" · ", present) + ".");
     }
 
-    private static DimensionProbeResult BuildLotsProbe(long? slLote, long? stUsaLote)
+    private static DimensionProbeResult BuildLotsProbe(bool? slLote, bool? stUsaLote)
     {
         if (slLote is null && stUsaLote is null)
         {
@@ -519,17 +519,17 @@ public sealed class SqlServerStructureCollector : ICollector
                 "Sem SL.lote nem ST.usalote na instalação.");
         }
 
-        if ((slLote ?? 0) > 0 || (stUsaLote ?? 0) > 0)
+        if (slLote is true || stUsaLote is true)
         {
             var parts = new List<string>();
-            if (slLote is > 0)
+            if (slLote is true)
             {
-                parts.Add($"SL.lote preenchido em {slLote:N0} movimento(s)");
+                parts.Add("SL.lote com valor não vazio");
             }
 
-            if (stUsaLote is > 0)
+            if (stUsaLote is true)
             {
-                parts.Add($"ST.usalote activo em {stUsaLote:N0} artigo(s)");
+                parts.Add("ST.usalote activo");
             }
 
             return new DimensionProbeResult("used", string.Join(" · ", parts) + ".");
@@ -549,8 +549,8 @@ public sealed class SqlServerStructureCollector : ICollector
         return new DimensionProbeResult("not_used", string.Join(" · ", present) + ".");
     }
 
-    /// <returns>Contagem, ou <c>null</c> se a tabela/coluna não existir.</returns>
-    private static async Task<long?> CountNonEmptyStringAsync(
+    /// <returns><c>true</c>/<c>false</c> se a coluna existe; <c>null</c> se a tabela/coluna não existir.</returns>
+    private static async Task<bool?> ExistsNonEmptyStringAsync(
         SqlConnection connection,
         string table,
         string column,
@@ -565,15 +565,21 @@ public sealed class SqlServerStructureCollector : ICollector
         cmd.CommandTimeout = 120;
         cmd.CommandText =
             $"""
-             SELECT COUNT_BIG(*)
-             FROM dbo.[{EscapeIdent(table)}] WITH (NOLOCK)
-             WHERE NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(4000), [{EscapeIdent(column)}]))), N'') IS NOT NULL;
+             SELECT CASE
+               WHEN EXISTS (
+                 SELECT 1
+                 FROM dbo.[{EscapeIdent(table)}] WITH (NOLOCK)
+                 WHERE NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(4000), [{EscapeIdent(column)}]))), N'') IS NOT NULL
+               ) THEN CAST(1 AS bit)
+               ELSE CAST(0 AS bit)
+             END;
              """;
         var result = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-        return result is null or DBNull ? 0L : Convert.ToInt64(result);
+        return result is null or DBNull ? false : Convert.ToBoolean(result);
     }
 
-    private static async Task<long?> CountTableRowsAsync(
+    /// <returns><c>true</c>/<c>false</c> se a tabela existe; <c>null</c> se a tabela não existir.</returns>
+    private static async Task<bool?> ExistsAnyRowAsync(
         SqlConnection connection,
         string table,
         CancellationToken ct)
@@ -587,14 +593,20 @@ public sealed class SqlServerStructureCollector : ICollector
         cmd.CommandTimeout = 120;
         cmd.CommandText =
             $"""
-             SELECT COUNT_BIG(*)
-             FROM dbo.[{EscapeIdent(table)}] WITH (NOLOCK);
+             SELECT CASE
+               WHEN EXISTS (
+                 SELECT 1
+                 FROM dbo.[{EscapeIdent(table)}] WITH (NOLOCK)
+               ) THEN CAST(1 AS bit)
+               ELSE CAST(0 AS bit)
+             END;
              """;
         var result = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-        return result is null or DBNull ? 0L : Convert.ToInt64(result);
+        return result is null or DBNull ? false : Convert.ToBoolean(result);
     }
 
-    private static async Task<long?> CountTruthyBitAsync(
+    /// <returns><c>true</c>/<c>false</c> se a coluna existe; <c>null</c> se a tabela/coluna não existir.</returns>
+    private static async Task<bool?> ExistsTruthyBitAsync(
         SqlConnection connection,
         string table,
         string column,
@@ -609,12 +621,17 @@ public sealed class SqlServerStructureCollector : ICollector
         cmd.CommandTimeout = 120;
         cmd.CommandText =
             $"""
-             SELECT COUNT_BIG(*)
-             FROM dbo.[{EscapeIdent(table)}] WITH (NOLOCK)
-             WHERE CONVERT(int, [{EscapeIdent(column)}]) <> 0;
+             SELECT CASE
+               WHEN EXISTS (
+                 SELECT 1
+                 FROM dbo.[{EscapeIdent(table)}] WITH (NOLOCK)
+                 WHERE CONVERT(int, [{EscapeIdent(column)}]) <> 0
+               ) THEN CAST(1 AS bit)
+               ELSE CAST(0 AS bit)
+             END;
              """;
         var result = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-        return result is null or DBNull ? 0L : Convert.ToInt64(result);
+        return result is null or DBNull ? false : Convert.ToBoolean(result);
     }
 
     private static async Task<bool> TableExistsAsync(
