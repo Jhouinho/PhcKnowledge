@@ -187,7 +187,11 @@ public class DashboardCoverageAlertTests
             UserField("st", "u_cor"),
             UserField("st", "u_extra")
         };
-        var coverages = new[] { UserFieldsCoverage(result, content, observedCount: 3) };
+        var coverages = new[]
+        {
+            UserFieldsCoverage(result, content, observedCount: 2, sourceScope: "dbo.campos"),
+            UserFieldsCoverage(result, content, observedCount: 1)
+        };
 
         Assert.Equal(
             expectedComplete,
@@ -349,6 +353,50 @@ public class DashboardCoverageAlertTests
         Assert.Contains(profile.TopByRows, t => t.Table == "bi" && t.RowCount == 200);
     }
 
+    [Fact]
+    public void PhcUserFields_requires_both_scoped_and_physical_coverages()
+    {
+        var objects = new[]
+        {
+            Table("campos", 2),
+            Campo("st", "cor"),
+            UserField("st", "u_cor"),
+            UserField("st", "u_extra")
+        };
+
+        var bothComplete = new[]
+        {
+            UserFieldsCoverage(OperationExecutionResult.Succeeded, ContentAvailability.Available, sourceScope: "dbo.campos"),
+            UserFieldsCoverage(OperationExecutionResult.Succeeded, ContentAvailability.Available)
+        };
+        Assert.True(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
+            objects, bothComplete, issues: null));
+
+        var physicalPartial = new[]
+        {
+            UserFieldsCoverage(OperationExecutionResult.Succeeded, ContentAvailability.Available, sourceScope: "dbo.campos"),
+            UserFieldsCoverage(OperationExecutionResult.Partial, ContentAvailability.Partial)
+        };
+        Assert.False(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
+            objects, physicalPartial, issues: null));
+
+        var physicalFailed = new[]
+        {
+            UserFieldsCoverage(OperationExecutionResult.Succeeded, ContentAvailability.Available, sourceScope: "dbo.campos"),
+            UserFieldsCoverage(OperationExecutionResult.Failed, ContentAvailability.Unavailable)
+        };
+        Assert.False(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
+            objects, physicalFailed, issues: null));
+
+        var camposPartial = new[]
+        {
+            UserFieldsCoverage(OperationExecutionResult.Succeeded, ContentAvailability.Partial, sourceScope: "dbo.campos"),
+            UserFieldsCoverage(OperationExecutionResult.Succeeded, ContentAvailability.Available)
+        };
+        Assert.False(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
+            objects, camposPartial, issues: null));
+    }
+
     private static OperationCoverage TablesCoverage(
         OperationExecutionResult result,
         ContentAvailability content,
@@ -366,7 +414,8 @@ public class DashboardCoverageAlertTests
     private static OperationCoverage UserFieldsCoverage(
         OperationExecutionResult result,
         ContentAvailability content,
-        int observedCount = 1) =>
+        int observedCount = 1,
+        string? sourceScope = null) =>
         new(
             KnownOperations.PhcUserFields,
             KnownOperations.Version,
@@ -375,7 +424,10 @@ public class DashboardCoverageAlertTests
             SourceAvailability.Present,
             content,
             observedCount,
-            Array.Empty<string>());
+            Array.Empty<string>(),
+            sourceScope is null
+                ? null
+                : new Dictionary<string, string> { ["source"] = sourceScope });
 
     private static TechnicalObjectRecord Table(string name, long rows, string schema = "dbo") =>
         new(
