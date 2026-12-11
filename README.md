@@ -6,7 +6,7 @@ O repositório reúne a plataforma PHC Knowledge e o componente autónomo **PhcK
 
 ## Estrutura e fronteiras
 
-- `PhcKnowledgeScanner/`: aplicação autónoma de recolha read-only, workspace SQLite local e exportação IKP.
+- `PhcKnowledgeScanner/`: aplicação autónoma de recolha read-only, workspace SQLite local e exportação IKP. O Desktop resume a captura no **Dashboard** (não há página «Monitor»); a PR #50 acrescenta detecção de cores/tamanhos/lotes e o aviso textual por instalação — ver [Dashboard Desktop — dimensões de stock](PhcKnowledgeScanner/docs/desktop-dashboard-stock-dimensions-2026-12-11.md).
 - `src/`: plataforma central, incluindo importação, Host HTTP e Portal React.
 - `tests/`: testes da plataforma; os testes do Scanner permanecem nos seus projectos próprios.
 - `docs/`: decisões, contratos, roadmap, relatórios e fontes.

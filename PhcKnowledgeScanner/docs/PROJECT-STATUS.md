@@ -1,9 +1,9 @@
 # Estado do projeto e próximos passos
 
-**Última atualização:** 2026-11-23  
+**Última atualização:** 2026-12-11  
 **Repositório:** [Jhouinho/PhcKnowledge](https://github.com/Jhouinho/PhcKnowledge) — monorepo canónico; Scanner em `PhcKnowledgeScanner/`  
-**Branch de referência:** `main`  
-**Nota de referência:** o histórico de commits e ADRs do Scanner mantém-se no monorepo; esta revisão documental não declara uma nova execução de build/testes.
+**Branch de referência:** `main` (funcionalidade Desktop/dimensões descrita abaixo em PR #50 / branch `feature/scanner-desktop-health-ux-2026-12-11`)  
+**Nota de referência:** o histórico de commits e ADRs do Scanner mantém-se no monorepo; a secção de 2026-12-11 descreve trabalho na PR #50 e não declara merge na main.
 
 Este documento é o ponto único de situação do projeto. Deve ser atualizado no final de cada ciclo de trabalho, distinguindo sempre o que está implementado, o que foi validado, o que está em curso e o que é apenas uma ideia. Não substitui ADRs nem handoffs técnicos específicos.
 
@@ -51,6 +51,8 @@ A aplicação Scanner evoluiu para desktop WPF + CLI, com recolha SQL/PHC, works
 | Extração de FieldMappings | Implementada |
 | Abertura de workspace existente em sessão read-only | Implementada |
 | Exploração desktop de tabelas, relações e FieldMappings | Implementada |
+| Dashboard: perfil de utilização, saúde e dimensões de stock | Implementado na PR #50 (ainda fora da main até merge) |
+| Página ou módulo «Monitor» no Desktop | **Não existe** — a monitorização da captura é o Dashboard; ver nota 2026-12-11 |
 | Grafo visual de dependências | Por implementar |
 | Explicação funcional do código PHC por blocos | Ideia planeada; não implementada como funcionalidade |
 | Comentários explicativos gerados por IA | Ideia futura; não implementada |
@@ -208,6 +210,27 @@ No final de cada ciclo de implementação, atualizar apenas o necessário:
 3. Registar validações com dados concretos e respetivo contexto.
 4. Distinguir sempre **Implementado**, **Validado**, **Parcial** e **Planeado**.
 5. Não criar um novo relatório de estado para cada pequena alteração; este é o ponto de situação central. ADRs continuam a registar decisões e handoffs continuam a registar validações específicas.
+
+---
+
+## Actualização Desktop — Dashboard e dimensões de stock — 2026-12-11
+
+Trabalho na PR [#50](https://github.com/Jhouinho/PhcKnowledge/pull/50) (`feature/scanner-desktop-health-ux-2026-12-11`). Detalhe: [desktop-dashboard-stock-dimensions-2026-12-11.md](desktop-dashboard-stock-dimensions-2026-12-11.md).
+
+### Implementado nesta linha
+
+- Probe SELECT-only no inventário SQL: `SX.cor` / `SX.tam`, catálogos `SGC` / `SGT`, `SL.lote`, `ST.usalote` → objecto `phc.stock_dimensions`.
+- Dashboard: **uma frase** por instalação com os sinais usados (ex.: `Esta instalação usa cores, tamanhos e lotes.`); oculta se nenhum sinal estiver activo; lotes com a mesma regra que cores e tamanhos.
+- Dashboard adicional (mesma PR): perfil de utilização, alertas de consistência, candidatos a lixo (excl. Syslog KApps), carga de colunas vs limite 255.
+- Login partilhado Desktop, layouts Inventário/Explorador, apresentação PHC (eventos, regras, campos, PDU, grelhas ocultas).
+
+### «Monitor»
+
+Não há funcionalidade chamada **Monitor** no Scanner Desktop. A página de resumo/monitorização da captura é o **Dashboard**. O `PackageReceiptOperationsMonitor` é do Host Knowledge (recepção IKP), fora deste executável.
+
+### Validação
+
+Testes unitários `StockDimensionAnalyticsTests` (frases e fallback). Checklist manual Desktop na descrição da PR #50 ainda por assinalar. Esta actualização não declara merge na `main`.
 
 ---
 

@@ -7,7 +7,7 @@ Componente autónomo de recolha técnica de instalações PHC, incluído no mono
 
 O Scanner continua a ser uma aplicação independente do ponto de vista funcional e de execução: pode ser instalado e executado sem iniciar a plataforma PHC Knowledge. A sua localização e versionamento, contudo, são neste repositório, em `PhcKnowledgeScanner/`.
 
-> **Estado atual:** Desktop WPF + CLI, collector estrutural SQL, personalizações PHC, relações declaradas (`dbo.rel` / `dbo.dtl`) e Database Schema Snapshot (metadados estruturais versionáveis, com proteção de privacidade).
+> **Estado atual:** Desktop WPF + CLI, collector estrutural SQL, personalizações PHC, relações declaradas (`dbo.rel` / `dbo.dtl`), Database Schema Snapshot (metadados estruturais versionáveis, com proteção de privacidade) e Dashboard com perfil de utilização / dimensões de stock (cores, tamanhos, lotes).
 
 ## Responsabilidades
 
@@ -16,6 +16,13 @@ O Scanner continua a ser uma aplicação independente do ponto de vista funciona
 - Preservar conteúdos originais, metadados, proveniência e limitações da recolha.
 - Manter workspace local SQLite e artefactos locais.
 - Produzir exportações que evoluirão para o contrato IKP.
+- No Desktop, resumir a captura no **Dashboard** (não existe página «Monitor»): KPIs, saúde, perfil de utilização e aviso textual de dimensões de stock quando detectadas.
+
+## Desktop — Dashboard e dimensões de stock
+
+Durante o inventário SQL, a recolha faz um probe read-only sobre `SX` / `SGC` / `SGT` / `SL` / `ST` e grava `phc.stock_dimensions`. O Dashboard mostra uma única frase por instalação, por exemplo `Esta instalação usa cores, tamanhos e lotes.`, só com os sinais detectados; se nenhum estiver activo, o aviso não aparece. Lotes seguem a mesma regra que cores e tamanhos.
+
+Detalhe: [Dashboard, dimensões de stock e monitorização](docs/desktop-dashboard-stock-dimensions-2026-12-11.md).
 
 O Scanner **não** mantém o conhecimento central nem executa a importação na plataforma. O PHC Knowledge recebe e valida os pacotes produzidos pelo Scanner. O Scanner não depende do backend, da base de dados central SQL Server nem do runtime da plataforma.
 
@@ -71,5 +78,7 @@ dotnet run --project src/PhcKnowledgeScanner.Desktop
 
 - [Arquitetura](docs/architecture.md)
 - [Schema Snapshot](docs/database-schema-snapshot.md)
+- [Dashboard Desktop — dimensões de stock](docs/desktop-dashboard-stock-dimensions-2026-12-11.md)
+- [Estado do projecto](docs/PROJECT-STATUS.md)
 - [Decisões](docs/decisions/)
 - [Protocolo de validação funcional](../docs/architecture/scanner-functional-validation-protocol-2026-11-24.md) — duas recolhas reais, CS default e base PHC com desenvolvimento, pela CLI `scan-ikp`. O Desktop e o comando `scan` não produzem o ZIP IKP.
