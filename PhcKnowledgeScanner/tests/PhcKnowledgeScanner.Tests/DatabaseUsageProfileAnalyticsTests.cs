@@ -101,7 +101,7 @@ public class DatabaseUsageProfileAnalyticsTests
     public void Build_alerts_when_physical_u_column_missing_from_campos()
     {
         var now = DateTimeOffset.UtcNow;
-        var coverages = new[] { CompleteUserFieldsCoverage(observedCount: 4) };
+        var coverages = CompleteUserFieldsCoverage(observedCount: 4);
         var profile = DatabaseUsageProfileAnalytics.Build(
         [
             Table("st", 100, 10, now),
@@ -125,7 +125,7 @@ public class DatabaseUsageProfileAnalyticsTests
     public void Build_does_not_alert_when_all_physical_u_columns_are_in_campos()
     {
         var now = DateTimeOffset.UtcNow;
-        var coverages = new[] { CompleteUserFieldsCoverage(observedCount: 5) };
+        var coverages = CompleteUserFieldsCoverage(observedCount: 5);
         var profile = DatabaseUsageProfileAnalytics.Build(
         [
             Campo("st", "cor", "1 — Só Tabela", now),
@@ -144,7 +144,7 @@ public class DatabaseUsageProfileAnalyticsTests
     public void Build_ignores_backup_table_user_fields_in_orphan_alert()
     {
         var now = DateTimeOffset.UtcNow;
-        var coverages = new[] { CompleteUserFieldsCoverage(observedCount: 3) };
+        var coverages = CompleteUserFieldsCoverage(observedCount: 3);
         var profile = DatabaseUsageProfileAnalytics.Build(
         [
             Campo("bo", "x", "1 — Só Tabela", now),
@@ -157,7 +157,8 @@ public class DatabaseUsageProfileAnalyticsTests
             a.Code == "user_fields.physical_without_campos.coverage_incomplete");
     }
 
-    private static OperationCoverage CompleteUserFieldsCoverage(int observedCount = 1) =>
+    private static OperationCoverage[] CompleteUserFieldsCoverage(int observedCount = 1) =>
+    [
         new(
             KnownOperations.PhcUserFields,
             KnownOperations.Version,
@@ -165,8 +166,19 @@ public class DatabaseUsageProfileAnalyticsTests
             OperationExecutionResult.Succeeded,
             SourceAvailability.Present,
             ContentAvailability.Available,
-            observedCount,
-            Array.Empty<string>());
+            Math.Max(1, observedCount / 2),
+            Array.Empty<string>(),
+            new Dictionary<string, string> { ["source"] = "dbo.campos" }),
+        new(
+            KnownOperations.PhcUserFields,
+            KnownOperations.Version,
+            true,
+            OperationExecutionResult.Succeeded,
+            SourceAvailability.Present,
+            ContentAvailability.Available,
+            Math.Max(1, observedCount - observedCount / 2),
+            Array.Empty<string>())
+    ];
 
     private static TechnicalObjectRecord Table(string name, long rows, long sizeKb, DateTimeOffset now) =>
         new(
