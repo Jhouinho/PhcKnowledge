@@ -1,6 +1,9 @@
 # PHC Gestão — índice de conhecimento funcional e plano de continuidade
 
+> **Estado de navegação — actualizado em 10-12-2026:** este índice é um documento histórico evolutivo, não uma fotografia autónoma do estado actual. A fonte de continuidade prioritária é [o handoff de 10-12-2026](consolidacao-conhecimento-handoff-2026-12-10.md). Na `main` estão integradas as PRs #44 e #45; o último commit consultado é `80ee063`. FE/POS permanecem excluídos, Manufactor não é prioridade e a investigação activa de stock não deve repetir as consultas CM2/BIPRECAT já executadas.
+
 **Data de consolidação:** 27-11-2026  
+**Última actualização de navegação:** 10-12-2026  
 **Base principal:** `CSDefault202603`, salvo indicação em contrário  
 **Finalidade:** ponto único de entrada para o conhecimento funcional PHC documentado nos últimos dias e preparação das próximas investigações.  
 **Estado:** índice de continuidade; os relatórios específicos continuam a ser as fontes de detalhe.
@@ -32,11 +35,7 @@ Em cada investigação, separar sempre:
 
 ## 2. Estado do conhecimento no GitHub
 
-A última `main` alinhada nesta continuidade está no commit:
-
-`e5aa007` — `docs(treasury): actualizar investigação do fecho diário FE`.
-
-A consolidação activa e o ponto de retoma estão na [PR #44](https://github.com/Jhouinho/PhcKnowledge/pull/44) (`docs/consolidacao-conhecimento-handoff-2026-12-10`), subordinados a [Consolidação e ponto de retoma 10-12-2026](consolidacao-conhecimento-handoff-2026-12-10.md).
+A `main` actualizada em 10-12-2026 está no commit `80ee06341200b68b512ec45b54ab794fcbe60312`. As PRs [#44](https://github.com/Jhouinho/PhcKnowledge/pull/44) (consolidação/handoff e matriz OL) e [#45](https://github.com/Jhouinho/PhcKnowledge/pull/45) (classificação comportamental SX.stock) foram integradas em 10-12-2026. A consolidação e o ponto de retoma estão agora na [Consolidação e ponto de retoma 10-12-2026](consolidacao-conhecimento-handoff-2026-12-10.md), que prevalece sobre notas de continuidade anteriores.
 
 ### 2.1 Conhecimento já integrado na main
 
