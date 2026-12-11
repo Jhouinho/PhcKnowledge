@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using PhcKnowledgeScanner.Abstractions.Collectors;
+using PhcKnowledgeScanner.Abstractions.Coverage;
 
 namespace PhcKnowledgeScanner.Abstractions.Inventory;
 
@@ -79,7 +81,13 @@ public static class DatabaseUsageProfileAnalytics
         return false;
     }
 
-    public static DatabaseUsageProfile Build(IEnumerable<TechnicalObjectRecord> objects)
+    public static DatabaseUsageProfile Build(IEnumerable<TechnicalObjectRecord> objects) =>
+        Build(objects, coverages: null, issues: null);
+
+    public static DatabaseUsageProfile Build(
+        IEnumerable<TechnicalObjectRecord> objects,
+        IReadOnlyList<OperationCoverage>? coverages,
+        IReadOnlyList<CollectionIssue>? issues = null)
     {
         ArgumentNullException.ThrowIfNull(objects);
         var list = objects as IList<TechnicalObjectRecord> ?? objects.ToList();
@@ -91,7 +99,8 @@ public static class DatabaseUsageProfileAnalytics
             .Select(t => t!)
             .Where(t => !t.IsMsShipped)
             .Where(t => !DatabaseJunkHeuristics.IsBackupPrefixTable(t.Name))
-            .ToDictionary(t => t.Name, t => t, StringComparer.OrdinalIgnoreCase);
+            .GroupBy(t => t.QualifiedKey, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
         var modules = new List<ModuleUsageItem>();
         foreach (var area in Areas)
@@ -99,12 +108,12 @@ public static class DatabaseUsageProfileAnalytics
             var hits = new List<(string Name, long Rows, long Size)>();
             foreach (var marker in area.Markers)
             {
-                if (!tables.TryGetValue(marker, out var t))
+                if (!TableIdentity.TryResolveShortName(tables, marker, out var t))
                 {
                     continue;
                 }
 
-                hits.Add((t.Name, t.RowCount, t.SizeKb));
+                hits.Add((TableIdentity.Display(t.Schema, t.Name), t.RowCount, t.SizeKb));
             }
 
             // Prefix match for venc*/rh* style only when explicit marker list includes short stems
@@ -141,17 +150,27 @@ public static class DatabaseUsageProfileAnalytics
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
         // Só volumes de negócio: tabelas marcadoras de área (nunca dic/logs/cp_*).
+        // Preferir dbo quando existem homónimos noutros esquemas.
         var topByRows = tables.Values
             .Where(t => t.RowCount > 0)
             .Where(t => roleByTable.ContainsKey(t.Name))
             .Where(t => !IsInfrastructureOrMetadataTable(t.Name))
+            .GroupBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.FirstOrDefault(t =>
+                             t.Schema.Equals(TableIdentity.DefaultSchema, StringComparison.OrdinalIgnoreCase))
+                         ?? g.First())
             .OrderByDescending(t => t.RowCount)
             .ThenByDescending(t => t.SizeKb)
             .Take(8)
             .Select(t =>
             {
                 var role = roleByTable[t.Name];
-                return new VolumeHotspot(t.Name, role.Area, t.RowCount, t.SizeKb, role.Role);
+                return new VolumeHotspot(
+                    TableIdentity.Display(t.Schema, t.Name),
+                    role.Area,
+                    t.RowCount,
+                    t.SizeKb,
+                    role.Role);
             })
             .ToList();
 
@@ -168,7 +187,7 @@ public static class DatabaseUsageProfileAnalytics
             Math.Min(100, (events / 2) + (rules / 2) + (udefs / 3) + (campos / 2) + (userFields / 20) + (formb * 2) + (ftu * 3));
 
         var signals = BuildSignals(modules, topByRows, personalizationScore, events, rules, userFields, ftu);
-        var alerts = BuildConsistencyAlerts(tables, list);
+        var alerts = BuildConsistencyAlerts(tables, list, coverages, issues);
         var (headline, narrative) = BuildNarrative(modules, topByRows, signals, personalizationScore, alerts);
 
         return new DatabaseUsageProfile(
@@ -184,12 +203,17 @@ public static class DatabaseUsageProfileAnalytics
 
     private static IReadOnlyList<ConsistencyAlert> BuildConsistencyAlerts(
         IReadOnlyDictionary<string, Tbl> tables,
-        IEnumerable<TechnicalObjectRecord> objects)
+        IEnumerable<TechnicalObjectRecord> objects,
+        IReadOnlyList<OperationCoverage>? coverages,
+        IReadOnlyList<CollectionIssue>? issues)
     {
         var alerts = new List<ConsistencyAlert>();
+        var tablesComplete = DashboardSourceCompleteness.TablesInventoryCompleteEnough(coverages);
+
         foreach (var (parent, child, join) in OneToOneExtensions)
         {
-            if (!tables.TryGetValue(parent, out var p) || !tables.TryGetValue(child, out var c))
+            if (!TableIdentity.TryResolveShortName(tables, parent, out var p)
+                || !TableIdentity.TryResolveShortName(tables, child, out var c))
             {
                 continue;
             }
@@ -202,23 +226,43 @@ public static class DatabaseUsageProfileAnalytics
             if (c.RowCount > p.RowCount)
             {
                 var extra = c.RowCount - p.RowCount;
-                alerts.Add(new ConsistencyAlert(
-                    ConsistencyAlertSeverity.Error,
-                    $"1to1.{parent}.{child}.orphan_surplus",
-                    $"Mais linhas em {child} do que em {parent}",
-                    $"Esperado 1:1 ({join}). {child} tem {c.RowCount:N0} linhas e {parent} tem {p.RowCount:N0} " +
-                    $"(+{extra:N0} no filho). Indício de órfãos ou inconsistência de dados.",
-                    parent,
-                    child,
-                    p.RowCount,
-                    c.RowCount));
+                var parentLabel = TableIdentity.Display(p.Schema, p.Name);
+                var childLabel = TableIdentity.Display(c.Schema, c.Name);
+                if (!tablesComplete)
+                {
+                    alerts.Add(new ConsistencyAlert(
+                        ConsistencyAlertSeverity.Inconclusive,
+                        $"1to1.{parent}.{child}.coverage_incomplete",
+                        $"1:1 {parentLabel}/{childLabel} — recolha de tabelas incompleta",
+                        $"Há indício de mais linhas em {childLabel} ({c.RowCount:N0}) do que em {parentLabel} ({p.RowCount:N0}), " +
+                        "mas a inventariação de tabelas não está completa (Partial/Failed/Skipped). " +
+                        "Não concluir inconsistência até nova recolha bem-sucedida.",
+                        parentLabel,
+                        childLabel,
+                        p.RowCount,
+                        c.RowCount));
+                }
+                else
+                {
+                    alerts.Add(new ConsistencyAlert(
+                        ConsistencyAlertSeverity.Error,
+                        $"1to1.{parent}.{child}.orphan_surplus",
+                        $"Mais linhas em {childLabel} do que em {parentLabel}",
+                        $"Esperado 1:1 ({join}). {childLabel} tem {c.RowCount:N0} linhas e {parentLabel} tem {p.RowCount:N0} " +
+                        $"(+{extra:N0} no filho). Indício de órfãos ou inconsistência de dados.",
+                        parentLabel,
+                        childLabel,
+                        p.RowCount,
+                        c.RowCount));
+                }
             }
         }
 
-        alerts.AddRange(BuildOrphanPhysicalUserFieldAlerts(objects));
+        alerts.AddRange(BuildOrphanPhysicalUserFieldAlerts(objects, coverages, issues));
 
         return alerts
-            .OrderByDescending(a => a.Severity)
+            .OrderByDescending(a => a.Severity == ConsistencyAlertSeverity.Error)
+            .ThenByDescending(a => a.Severity == ConsistencyAlertSeverity.Warning)
             .ThenByDescending(a => a.ChildRows - a.ParentRows)
             .ToList();
     }
@@ -228,10 +272,37 @@ public static class DatabaseUsageProfileAnalytics
     /// (Campos do Utilizador). Campos virtuais (destino 2) não registam coluna física.
     /// </summary>
     private static IEnumerable<ConsistencyAlert> BuildOrphanPhysicalUserFieldAlerts(
-        IEnumerable<TechnicalObjectRecord> objects)
+        IEnumerable<TechnicalObjectRecord> objects,
+        IReadOnlyList<OperationCoverage>? coverages,
+        IReadOnlyList<CollectionIssue>? issues)
     {
+        var list = objects as IList<TechnicalObjectRecord> ?? objects.ToList();
+        if (!DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(list, coverages, issues))
+        {
+            var pendingPhysical = list.Count(o =>
+                string.Equals(o.Kind, ObjectKind.PhcUserField, StringComparison.OrdinalIgnoreCase)
+                && !DatabaseJunkHeuristics.IsUserFieldOnBackupTable(o));
+            if (pendingPhysical == 0)
+            {
+                yield break;
+            }
+
+            yield return new ConsistencyAlert(
+                ConsistencyAlertSeverity.Inconclusive,
+                "user_fields.physical_without_campos.coverage_incomplete",
+                "Colunas u_* vs dbo.campos — recolha incompleta",
+                $"Existem {pendingPhysical:N0} coluna(s) física(s) u_*, mas a recolha de dbo.campos " +
+                "falhou, ficou parcial ou não materializou fichas apesar da tabela ter linhas. " +
+                "Não concluir órfãos até a fonte Campos do Utilizador estar completa.",
+                "campos",
+                "sys.columns",
+                0,
+                pendingPhysical);
+            yield break;
+        }
+
         var registered = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var o in objects)
+        foreach (var o in list)
         {
             if (!string.Equals(o.Kind, ObjectKind.PhcCampoDefinition, StringComparison.OrdinalIgnoreCase))
             {
@@ -247,7 +318,7 @@ public static class DatabaseUsageProfileAnalytics
         }
 
         var orphans = new List<string>();
-        foreach (var o in objects)
+        foreach (var o in list)
         {
             if (!string.Equals(o.Kind, ObjectKind.PhcUserField, StringComparison.OrdinalIgnoreCase))
             {
@@ -259,17 +330,25 @@ public static class DatabaseUsageProfileAnalytics
                 continue;
             }
 
-            var table = DatabaseJunkHeuristics.TryUserFieldParentTableName(o);
+            var qualifiedTable = DatabaseJunkHeuristics.TryUserFieldParentQualifiedName(o);
             var column = o.Name?.Trim();
-            if (string.IsNullOrWhiteSpace(table) || string.IsNullOrWhiteSpace(column))
+            if (string.IsNullOrWhiteSpace(qualifiedTable) || string.IsNullOrWhiteSpace(column))
             {
                 continue;
             }
 
-            var key = $"{table}.{column}";
-            if (!registered.Contains(key))
+            // Chaves de dbo.campos usam nome de tabela PHC (sem schema); comparar também pelo short name.
+            if (!TableIdentity.TryParseQualified(qualifiedTable, out var schema, out var shortTable))
             {
-                orphans.Add(key);
+                shortTable = qualifiedTable;
+                schema = TableIdentity.DefaultSchema;
+            }
+
+            var keyShort = $"{shortTable}.{column}";
+            var keyQualified = $"{schema}.{shortTable}.{column}";
+            if (!registered.Contains(keyShort) && !registered.Contains(keyQualified))
+            {
+                orphans.Add(TableIdentity.Display(schema, shortTable) + "." + column);
             }
         }
 
@@ -454,9 +533,15 @@ public static class DatabaseUsageProfileAnalytics
             ? "Perfil de utilização pouco conclusivo (pouco volume nos marcadores PHC)."
             : $"Perfil dominante: {string.Join(" + ", active.Take(3).Select(a => a.Area))}.";
 
-        if (alerts.Count > 0)
+        var conclusive = alerts.Count(a => a.Severity is ConsistencyAlertSeverity.Error or ConsistencyAlertSeverity.Warning);
+        var inconclusive = alerts.Count(a => a.Severity == ConsistencyAlertSeverity.Inconclusive);
+        if (conclusive > 0)
         {
-            headline = $"{alerts.Count} alerta(s) de inconsistência · {headline}";
+            headline = $"{conclusive} alerta(s) de inconsistência · {headline}";
+        }
+        else if (inconclusive > 0)
+        {
+            headline = $"{inconclusive} aviso(s) inconclusivo(s) · {headline}";
         }
 
         var sb = new StringBuilder();
@@ -519,7 +604,9 @@ public static class DatabaseUsageProfileAnalytics
 
     private sealed class Tbl
     {
+        public string Schema { get; init; } = TableIdentity.DefaultSchema;
         public string Name { get; init; } = "";
+        public string QualifiedKey => TableIdentity.Qualify(Schema, Name);
         public long RowCount { get; set; }
         public long SizeKb { get; set; }
         public bool IsMsShipped { get; set; }
@@ -527,21 +614,12 @@ public static class DatabaseUsageProfileAnalytics
 
     private static Tbl? ParseTable(TechnicalObjectRecord record)
     {
-        var name = record.Name;
-        if (!string.IsNullOrWhiteSpace(record.ObjectId)
-            && record.ObjectId.StartsWith("table:", StringComparison.OrdinalIgnoreCase))
-        {
-            var rest = record.ObjectId["table:".Length..];
-            var dot = rest.IndexOf('.');
-            name = dot > 0 ? rest[(dot + 1)..] : rest;
-        }
-
-        if (string.IsNullOrWhiteSpace(name))
+        if (!TableIdentity.TryFromRecord(record, out var schema, out var name))
         {
             return null;
         }
 
-        var t = new Tbl { Name = name };
+        var t = new Tbl { Schema = schema, Name = name };
         if (string.IsNullOrWhiteSpace(record.SummaryJson))
         {
             return t;

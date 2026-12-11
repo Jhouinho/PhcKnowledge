@@ -23,6 +23,16 @@ public sealed class InventoryAppService : IInventoryAppService
         return await _scanAppService.CurrentWorkspace.GetSummaryAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<WorkspaceCaptureMetadata?> GetCaptureMetadataAsync(CancellationToken cancellationToken = default)
+    {
+        if (_scanAppService.CurrentWorkspace is null)
+        {
+            return null;
+        }
+
+        return await _scanAppService.CurrentWorkspace.GetCaptureMetadataAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<IReadOnlyList<TechnicalObjectRecord>> SearchObjectsAsync(
         string? kind,
         string? search,

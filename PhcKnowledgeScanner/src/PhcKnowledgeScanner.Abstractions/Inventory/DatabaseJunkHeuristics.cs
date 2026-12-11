@@ -69,29 +69,38 @@ public static partial class DatabaseJunkHeuristics
     /// <summary>
     /// Em <c>phc.user_field</c>, <c>SchemaName</c> guarda <c>schema.table</c>
     /// e <c>ParentObjectId</c> guarda <c>table:schema.table</c>.
+    /// Devolve só o nome da tabela (sem schema) — útil para heurísticas BACKUP%.
     /// </summary>
     public static string? TryUserFieldParentTableName(TechnicalObjectRecord record)
     {
+        var qualified = TryUserFieldParentQualifiedName(record);
+        if (qualified is null)
+        {
+            return null;
+        }
+
+        return TableIdentity.TryParseQualified(qualified, out _, out var table) ? table : qualified;
+    }
+
+    /// <summary>Identidade <c>schema.table</c> do pai da coluna u_*.</summary>
+    public static string? TryUserFieldParentQualifiedName(TechnicalObjectRecord record)
+    {
         ArgumentNullException.ThrowIfNull(record);
 
-        if (!string.IsNullOrWhiteSpace(record.SchemaName))
+        if (!string.IsNullOrWhiteSpace(record.SchemaName)
+            && record.SchemaName.Contains('.', StringComparison.Ordinal))
         {
-            var parts = record.SchemaName.Split('.', 2);
-            if (parts.Length == 2 && !string.IsNullOrWhiteSpace(parts[1]))
+            if (TableIdentity.TryParseQualified(record.SchemaName, out var schema, out var table))
             {
-                return parts[1];
+                return TableIdentity.Qualify(schema, table);
             }
         }
 
         if (!string.IsNullOrWhiteSpace(record.ParentObjectId))
         {
-            var path = record.ParentObjectId.StartsWith("table:", StringComparison.OrdinalIgnoreCase)
-                ? record.ParentObjectId["table:".Length..]
-                : record.ParentObjectId;
-            var segs = path.Split('.');
-            if (segs.Length >= 2 && !string.IsNullOrWhiteSpace(segs[1]))
+            if (TableIdentity.TryParseQualified(record.ParentObjectId, out var schema, out var table))
             {
-                return segs[1];
+                return TableIdentity.Qualify(schema, table);
             }
         }
 

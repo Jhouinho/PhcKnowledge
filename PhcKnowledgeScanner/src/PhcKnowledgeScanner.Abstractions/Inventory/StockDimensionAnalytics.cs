@@ -65,7 +65,8 @@ public static class StockDimensionAnalytics
     {
         if (!root.TryGetProperty(property, out var el) || el.ValueKind != JsonValueKind.Object)
         {
-            return new StockDimensionIndicator(key, label, StockDimensionState.Unknown, "Probe incompleto.", false);
+            return new StockDimensionIndicator(
+                key, label, StockDimensionState.Unconfirmed, "Probe incompleto.", false);
         }
 
         var state = ParseState(el.TryGetProperty("state", out var st) ? st.GetString() : null);
@@ -78,10 +79,12 @@ public static class StockDimensionAnalytics
     private static StockDimensionState ParseState(string? raw) =>
         raw?.Trim().ToLowerInvariant() switch
         {
-            "used" or "yes" or "true" => StockDimensionState.Used,
+            "detected" or "used" or "yes" or "true" => StockDimensionState.Detected,
+            "configured" or "config" => StockDimensionState.Configured,
             "notused" or "not_used" or "no" or "false" => StockDimensionState.NotUsed,
             "absent" => StockDimensionState.Absent,
-            _ => StockDimensionState.Unknown
+            "unconfirmed" or "unknown" => StockDimensionState.Unconfirmed,
+            _ => StockDimensionState.Unconfirmed
         };
 
     private static StockDimensionProfile BuildFallbackFromTables(IReadOnlyList<TechnicalObjectRecord> objects)
@@ -91,7 +94,8 @@ public static class StockDimensionAnalytics
             .Select(ParseTable)
             .Where(t => t is not null)
             .Select(t => t!)
-            .ToDictionary(t => t.Name, t => t, StringComparer.OrdinalIgnoreCase);
+            .GroupBy(t => t.QualifiedKey, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
         var colors = InferCatalog(
             tables,
@@ -127,8 +131,15 @@ public static class StockDimensionAnalytics
         string catalogRole,
         string gridRole)
     {
-        tables.TryGetValue(catalog, out var cat);
-        tables.TryGetValue(grid, out var sx);
+        if (!tables.TryGetValue(TableIdentity.Qualify(TableIdentity.DefaultSchema, catalog), out var cat))
+        {
+            TableIdentity.TryResolveShortName(tables, catalog, out cat);
+        }
+
+        if (!tables.TryGetValue(TableIdentity.Qualify(TableIdentity.DefaultSchema, grid), out var sx))
+        {
+            TableIdentity.TryResolveShortName(tables, grid, out sx);
+        }
 
         if (cat is null && sx is null)
         {
@@ -142,12 +153,13 @@ public static class StockDimensionAnalytics
 
         if (cat is { RowCount: > 0 })
         {
+            // Catálogo preenchido = configuração; não prova utilização em movimentos.
             return new StockDimensionIndicator(
                 key,
                 label,
-                StockDimensionState.Used,
-                $"{catalog.ToUpperInvariant()} com {cat.RowCount:N0} linha(s) — {catalogRole}.",
-                RequiresRecollection: false);
+                StockDimensionState.Configured,
+                $"{catalog.ToUpperInvariant()} com {cat.RowCount:N0} linha(s) — {catalogRole}. Utilização efectiva requer valores em SX (nova recolha).",
+                RequiresRecollection: true);
         }
 
         if (cat is not null)
@@ -160,18 +172,22 @@ public static class StockDimensionAnalytics
                 RequiresRecollection: true);
         }
 
-        // Só SX: presença não prova cor/tam preenchidos.
         return new StockDimensionIndicator(
             key,
             label,
-            StockDimensionState.Unknown,
+            StockDimensionState.Unconfirmed,
             $"SX presente ({sx!.RowCount:N0} linha(s)) mas sem SGC/SGT para inferir. Nova recolha confirma valores cor/tam.",
             RequiresRecollection: true);
     }
 
     private static StockDimensionIndicator InferLots(IReadOnlyDictionary<string, TableRow> tables)
     {
-        if (!tables.TryGetValue("sl", out var sl) && !tables.TryGetValue("st", out _))
+        var hasSl = tables.ContainsKey(TableIdentity.Qualify(TableIdentity.DefaultSchema, "sl"))
+                    || TableIdentity.TryResolveShortName(tables, "sl", out _);
+        var hasSt = tables.ContainsKey(TableIdentity.Qualify(TableIdentity.DefaultSchema, "st"))
+                    || TableIdentity.TryResolveShortName(tables, "st", out _);
+
+        if (!hasSl && !hasSt)
         {
             return new StockDimensionIndicator(
                 "lote",
@@ -181,85 +197,122 @@ public static class StockDimensionAnalytics
                 RequiresRecollection: false);
         }
 
+        if (!tables.TryGetValue(TableIdentity.Qualify(TableIdentity.DefaultSchema, "sl"), out var sl))
+        {
+            TableIdentity.TryResolveShortName(tables, "sl", out sl);
+        }
         var slNote = sl is null ? "SL ausente" : $"SL com {sl.RowCount:N0} movimento(s)";
         return new StockDimensionIndicator(
             "lote",
             "Lotes",
-            StockDimensionState.Unknown,
+            StockDimensionState.Unconfirmed,
             $"{slNote}. Contagem de lotes preenchidos não está no inventário antigo — execute uma nova recolha.",
             RequiresRecollection: true);
     }
 
-    private sealed record TableRow(string Name, long RowCount);
+    private sealed record TableRow(string Schema, string Name, long RowCount)
+    {
+        public string QualifiedKey => TableIdentity.Qualify(Schema, Name);
+    }
 
     private static TableRow? ParseTable(TechnicalObjectRecord o)
     {
-        if (string.IsNullOrWhiteSpace(o.Name) || string.IsNullOrWhiteSpace(o.SummaryJson))
+        if (!TableIdentity.TryFromRecord(o, out var schema, out var name))
         {
-            return new TableRow(o.Name ?? "", 0);
+            return null;
         }
 
-        try
+        var rows = 0L;
+        if (!string.IsNullOrWhiteSpace(o.SummaryJson))
         {
-            using var doc = JsonDocument.Parse(o.SummaryJson);
-            var rows = 0L;
-            if (doc.RootElement.TryGetProperty("rowCount", out var rc)
-                && rc.ValueKind is JsonValueKind.Number)
+            try
             {
-                rows = rc.GetInt64();
+                using var doc = JsonDocument.Parse(o.SummaryJson);
+                if (doc.RootElement.TryGetProperty("rowCount", out var rc)
+                    && rc.ValueKind is JsonValueKind.Number)
+                {
+                    rows = rc.GetInt64();
+                }
             }
+            catch (JsonException)
+            {
+                // keep 0
+            }
+        }
 
-            return new TableRow(o.Name, rows);
-        }
-        catch (JsonException)
-        {
-            return new TableRow(o.Name, 0);
-        }
+        return new TableRow(schema, name, rows);
     }
 
     public static string FormatState(StockDimensionState state) => state switch
     {
-        StockDimensionState.Used => "Sim",
+        StockDimensionState.Detected => "Detetado",
+        StockDimensionState.Configured => "Configurado",
         StockDimensionState.NotUsed => "Não",
-        StockDimensionState.Absent => "N/D",
-        _ => "?"
+        StockDimensionState.Absent => "Ausente",
+        _ => "Não confirmado"
     };
 
     /// <summary>
-    /// Junta cores, tamanhos e lotes detectados numa frase (pt-PT).
-    /// Exemplos: «Esta instalação usa cores e tamanhos.» / «… cores, tamanhos e lotes.»
-    /// Devolve <c>null</c> quando nenhum sinal está em <see cref="StockDimensionState.Used"/>.
+    /// Frase do dashboard. Só «usa» com utilização <see cref="StockDimensionState.Detected"/>.
+    /// Se só houver configuração, linguagem não categórica.
     /// </summary>
     public static string? FormatUsageNotice(StockDimensionProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
 
-        var parts = new List<string>(3);
-        if (profile.Colors.State == StockDimensionState.Used)
+        var detected = new List<string>(3);
+        if (profile.Colors.State == StockDimensionState.Detected)
         {
-            parts.Add("cores");
+            detected.Add("cores");
         }
 
-        if (profile.Sizes.State == StockDimensionState.Used)
+        if (profile.Sizes.State == StockDimensionState.Detected)
         {
-            parts.Add("tamanhos");
+            detected.Add("tamanhos");
         }
 
-        if (profile.Lots.State == StockDimensionState.Used)
+        if (profile.Lots.State == StockDimensionState.Detected)
         {
-            parts.Add("lotes");
+            detected.Add("lotes");
         }
 
-        if (parts.Count == 0)
+        if (detected.Count > 0)
+        {
+            return detected.Count switch
+            {
+                1 => $"Esta instalação usa {detected[0]}.",
+                2 => $"Esta instalação usa {detected[0]} e {detected[1]}.",
+                _ => $"Esta instalação usa {detected[0]}, {detected[1]} e {detected[2]}."
+            };
+        }
+
+        var configured = new List<string>(3);
+        if (profile.Colors.State == StockDimensionState.Configured)
+        {
+            configured.Add("cores");
+        }
+
+        if (profile.Sizes.State == StockDimensionState.Configured)
+        {
+            configured.Add("tamanhos");
+        }
+
+        if (profile.Lots.State == StockDimensionState.Configured)
+        {
+            configured.Add("lotes");
+        }
+
+        if (configured.Count == 0)
         {
             return null;
         }
 
-        return parts.Count switch
+        var label = configured.Count switch
         {
-            1 => $"Esta instalação usa {parts[0]}.",
-            2 => $"Esta instalação usa {parts[0]} e {parts[1]}.",
-            _ => $"Esta instalação usa {parts[0]}, {parts[1]} e {parts[2]}."
+            1 => configured[0],
+            2 => $"{configured[0]} e {configured[1]}",
+            _ => $"{configured[0]}, {configured[1]} e {configured[2]}"
         };
+        return $"Esta instalação tem {label} configurados (utilização nos movimentos não confirmada).";
     }
 }

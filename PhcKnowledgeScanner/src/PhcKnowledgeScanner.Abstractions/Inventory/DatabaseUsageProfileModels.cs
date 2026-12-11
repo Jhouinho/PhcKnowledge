@@ -25,7 +25,9 @@ public sealed record VolumeHotspot(
 public enum ConsistencyAlertSeverity
 {
     Warning = 0,
-    Error = 1
+    Error = 1,
+    /// <summary>Fonte incompleta — não interpretar como ausência comprovada.</summary>
+    Inconclusive = 2
 }
 
 /// <summary>

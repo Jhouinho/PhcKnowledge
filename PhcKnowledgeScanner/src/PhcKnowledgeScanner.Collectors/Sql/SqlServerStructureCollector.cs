@@ -482,20 +482,23 @@ public sealed class SqlServerStructureCollector : ICollector
                 $"Sem {valueSource.Split('.')[0]} nem {catalogSource} na instalação.");
         }
 
-        if (valuePresent is true || catalogPresent is true)
+        // Utilização efectiva = valores preenchidos; catálogo sozinho = só configuração.
+        if (valuePresent is true)
         {
-            var parts = new List<string>();
-            if (valuePresent is true)
-            {
-                parts.Add($"{valueSource} com valor não vazio");
-            }
-
+            var parts = new List<string> { $"{valueSource} com valor não vazio" };
             if (catalogPresent is true)
             {
                 parts.Add($"{catalogSource} com pelo menos uma linha");
             }
 
-            return new DimensionProbeResult("used", string.Join(" · ", parts) + ".");
+            return new DimensionProbeResult("detected", string.Join(" · ", parts) + ".");
+        }
+
+        if (catalogPresent is true)
+        {
+            return new DimensionProbeResult(
+                "configured",
+                $"{catalogSource} com pelo menos uma linha · {valueSource} sem valores (ou não avaliado).");
         }
 
         var present = new List<string>();
@@ -521,20 +524,23 @@ public sealed class SqlServerStructureCollector : ICollector
                 "Sem SL.lote nem ST.usalote na instalação.");
         }
 
-        if (slLote is true || stUsaLote is true)
+        // Movimentos com lote = utilização; só ST.usalote = configuração de artigos.
+        if (slLote is true)
         {
-            var parts = new List<string>();
-            if (slLote is true)
-            {
-                parts.Add("SL.lote com valor não vazio");
-            }
-
+            var parts = new List<string> { "SL.lote com valor não vazio" };
             if (stUsaLote is true)
             {
                 parts.Add("ST.usalote activo");
             }
 
-            return new DimensionProbeResult("used", string.Join(" · ", parts) + ".");
+            return new DimensionProbeResult("detected", string.Join(" · ", parts) + ".");
+        }
+
+        if (stUsaLote is true)
+        {
+            return new DimensionProbeResult(
+                "configured",
+                "ST.usalote activo · SL.lote sem valores (ou não avaliado).");
         }
 
         var present = new List<string>();

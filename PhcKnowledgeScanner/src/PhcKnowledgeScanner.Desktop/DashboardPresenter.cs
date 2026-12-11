@@ -125,7 +125,9 @@ internal static class DashboardPresenter
         Panel? usageModules = null,
         Panel? usageVolumes = null,
         TextBlock? usageConfidence = null,
-        Panel? installMeta = null)
+        Panel? installMeta = null,
+        IReadOnlyList<PhcKnowledgeScanner.Abstractions.Coverage.OperationCoverage>? coverages = null,
+        IReadOnlyList<PhcKnowledgeScanner.Abstractions.Collectors.CollectionIssue>? collectionIssues = null)
     {
         installation.Text = summary.InstallationLabel;
         status.Text =
@@ -180,7 +182,7 @@ internal static class DashboardPresenter
         RenderTopColumns(topColumns, health.TopTablesByColumnCount);
         RenderJunk(junkTables, junkSummary, health);
         RenderUsageProfile(
-            DatabaseUsageProfileAnalytics.Build(objects),
+            DatabaseUsageProfileAnalytics.Build(objects, coverages, collectionIssues),
             usageHeadline,
             usageNarrative,
             usageAlerts,
@@ -234,7 +236,7 @@ internal static class DashboardPresenter
         var evidence = string.Join(
             " · ",
             new[] { profile.Colors, profile.Sizes, profile.Lots }
-                .Where(i => i.State == StockDimensionState.Used)
+                .Where(i => i.State is StockDimensionState.Detected or StockDimensionState.Configured)
                 .Select(i => i.Evidence)
                 .Where(e => !string.IsNullOrWhiteSpace(e)));
 
@@ -380,10 +382,11 @@ internal static class DashboardPresenter
                 });
                 foreach (var alert in profile.ConsistencyAlerts.Take(8))
                 {
+                    var inconclusive = alert.Severity == ConsistencyAlertSeverity.Inconclusive;
                     alerts.Children.Add(new Border
                     {
-                        Background = Brush("#2A1A1A"),
-                        BorderBrush = Brush("#5A3030"),
+                        Background = Brush(inconclusive ? "#1A222A" : "#2A1A1A"),
+                        BorderBrush = Brush(inconclusive ? "#3A4A5A" : "#5A3030"),
                         BorderThickness = new Thickness(1),
                         CornerRadius = new CornerRadius(6),
                         Padding = new Thickness(12, 8, 12, 8),
@@ -394,8 +397,8 @@ internal static class DashboardPresenter
                             {
                                 new TextBlock
                                 {
-                                    Text = alert.Title,
-                                    Foreground = Danger,
+                                    Text = (inconclusive ? "Inconclusivo · " : string.Empty) + alert.Title,
+                                    Foreground = inconclusive ? Warn : Danger,
                                     FontWeight = FontWeights.SemiBold,
                                     FontSize = 12,
                                     TextWrapping = TextWrapping.Wrap

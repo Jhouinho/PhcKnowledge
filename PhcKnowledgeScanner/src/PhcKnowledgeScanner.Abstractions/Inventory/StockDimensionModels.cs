@@ -2,20 +2,30 @@ namespace PhcKnowledgeScanner.Abstractions.Inventory;
 
 /// <summary>
 /// Utilização de dimensões de stock PHC (cores, tamanhos, lotes) na instalação.
+/// Distingue configuração de utilização comprovada.
 /// </summary>
 public enum StockDimensionState
 {
-    /// <summary>Estrutura ausente ou módulo de stock sem estas dimensões.</summary>
+    /// <summary>Evidência suficiente de que a dimensão não está presente.</summary>
     Absent = 0,
 
-    /// <summary>Estrutura presente mas sem evidência de utilização.</summary>
-    NotUsed = 1,
+    /// <summary>
+    /// Estruturas/configuração existem (ex.: catálogo com entradas, ST.usalote),
+    /// sem registos que comprovem utilização efectiva.
+    /// </summary>
+    Configured = 1,
 
-    /// <summary>Há evidência de utilização (catálogo ou movimentos com valor preenchido).</summary>
-    Used = 2,
+    /// <summary>Há registos com valores que demonstram utilização efectiva.</summary>
+    Detected = 2,
 
-    /// <summary>Não foi possível concluir (recolha antiga ou probe incompleto).</summary>
-    Unknown = 3
+    /// <summary>Os dados recolhidos não permitem concluir.</summary>
+    Unconfirmed = 3,
+
+    /// <summary>
+    /// Estruturas presentes mas vazias (sem catálogo preenchido nem valores).
+    /// Compatível com JSON legado <c>not_used</c>.
+    /// </summary>
+    NotUsed = 4
 }
 
 public sealed record StockDimensionIndicator(
@@ -32,7 +42,8 @@ public sealed record StockDimensionProfile(
     string SourceNote)
 {
     /// <summary>
-    /// Frase única para o dashboard (só sinais <see cref="StockDimensionState.Used"/>), ou <c>null</c> se nenhum.
+    /// Frase para o dashboard: só afirma «usa» com <see cref="StockDimensionState.Detected"/>;
+    /// configuração isolada usa linguagem não categórica.
     /// </summary>
     public string? UsageNotice => StockDimensionAnalytics.FormatUsageNotice(this);
 }

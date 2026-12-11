@@ -8,6 +8,8 @@ public interface IInventoryAppService
 {
     Task<WorkspaceSummary?> GetSummaryAsync(CancellationToken cancellationToken = default);
 
+    Task<WorkspaceCaptureMetadata?> GetCaptureMetadataAsync(CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<TechnicalObjectRecord>> SearchObjectsAsync(
         string? kind,
         string? search,

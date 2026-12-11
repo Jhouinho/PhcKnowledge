@@ -1694,6 +1694,8 @@ public partial class MainWindow : Window
         var issueLines = issues.Select(i => $"[{i.Severity}] {i.Code}: {i.Message}" +
                                             (i.ObjectName is null ? string.Empty : $" ({i.ObjectName})")).ToList();
         var allObjects = await _inventoryService.SearchObjectsAsync(null, null);
+        var captureMeta = await _inventoryService.GetCaptureMetadataAsync();
+        var coverages = captureMeta?.Coverage;
 
         DashboardPresenter.Render(
             summary,
@@ -1721,7 +1723,9 @@ public partial class MainWindow : Window
             PanelUsageModules,
             PanelUsageVolumes,
             TxtUsageConfidence,
-            PanelInstallMeta);
+            PanelInstallMeta,
+            coverages,
+            issues);
 
         await LoadAnalysisRelationsAsync();
         await LoadObjectsAsync();
