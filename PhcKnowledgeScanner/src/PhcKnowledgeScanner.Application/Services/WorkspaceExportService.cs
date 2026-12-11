@@ -77,6 +77,12 @@ public sealed class WorkspaceExportService : IWorkspaceExportService
 
         foreach (var obj in objects)
         {
+            // Heurísticas do Dashboard (cores/tamanhos/lotes, etc.) nunca vão no ZIP.
+            if (DashboardLocalAnalysis.IsExportExcluded(obj))
+            {
+                continue;
+            }
+
             if (!KindToFolder.TryGetValue(obj.Kind, out var folder))
             {
                 continue;

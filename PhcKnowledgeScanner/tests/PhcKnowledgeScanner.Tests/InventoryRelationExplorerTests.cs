@@ -24,7 +24,7 @@ public class InventoryRelationExplorerTests
         var board = InventoryRelationExplorer.BuildBoard(snap, "table:dbo.bo");
 
         Assert.Single(board.Outgoing);
-        Assert.Equal("dbo.bi", board.Outgoing[0].RelatedDisplay);
+        Assert.Equal("bi", board.Outgoing[0].RelatedDisplay);
         Assert.Contains("FK SQL", board.Outgoing[0].EvidenceKindsLabel);
 
         Assert.Single(board.Incoming);

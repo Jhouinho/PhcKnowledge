@@ -38,6 +38,8 @@ Estados por dimensão: `used` | `not_used` | `absent` | (em fallback antigo) `un
 
 Código: `CollectStockDimensionSignalsAsync` em `PhcKnowledgeScanner.Collectors` / SQL; análise em `StockDimensionAnalytics`.
 
+**Exportação:** o objecto `phc.stock_dimensions` é análise local do Dashboard (`DashboardLocalAnalysis`). Fica no workspace SQLite para a UI e **não** entra no ZIP de personalizações nem no pacote IKP / Object Index. O inventário de tabelas (ex.: `SX`, `SGC`) continua a ser exportado normalmente. Candidatos a lixo e alertas de saúde são calculados só no render do Dashboard — não são objectos persistidos nem ficheiros de exportação.
+
 ### Workspaces antigos (sem o objecto probe)
 
 Se o workspace não tiver `phc.stock_dimensions`, o Desktop estima a partir do inventário de tabelas (ex.: linhas em `SGC`/`SGT`). **Lotes** e confirmação por valores em `SX`/`SL` ficam incompletos até **nova recolha**.

@@ -367,12 +367,14 @@ public sealed class SqlServerStructureCollector : ICollector
                     + ").")
                 .ConfigureAwait(false);
 
+            // Sinal só para o Dashboard: não incrementa a cobertura de tabelas nem
+            // entra no Object Index / ZIP (ver DashboardLocalAnalysis).
             await CollectStockDimensionSignalsAsync(
                     connection,
                     context,
                     collectedAt,
                     issues,
-                    bump,
+                    bump: static () => { },
                     report,
                     ct)
                 .ConfigureAwait(false);
