@@ -42,8 +42,9 @@ public static class DashboardSourceCompleteness
     /// <summary>
     /// <c>dbo.campos</c> e colunas u_* partilham <see cref="KnownOperations.PhcUserFields"/>.
     /// Conclusões negativas (órfãos u_*) só com cobertura comprovada
-    /// (Succeeded/SucceededWithWarnings + Available/Empty), ou com evidência
-    /// independente de fonte ausente/vazia via inventário de tabelas.
+    /// (Succeeded/SucceededWithWarnings + Available/Empty) nas duas recolhas.
+    /// O inventário de tabelas confirma a ausência de dbo.campos, mas nunca
+    /// substitui a cobertura obrigatória de sys.columns.
     /// Fichas <see cref="ObjectKind.PhcCampoDefinition"/> materializadas não
     /// provam, por si só, completude da recolha.
     /// </summary>
