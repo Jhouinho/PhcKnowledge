@@ -401,6 +401,65 @@ public class DashboardCoverageAlertTests
 
  
     [Fact]
+    public void PhcUserFields_metadata_visibility_unknown_makes_physical_coverage_inconclusive()
+    {
+        var objects = new[]
+        {
+            Table("campos", 2),
+            Campo("st", "cor"),
+            UserField("st", "u_cor"),
+            UserField("st", "u_extra")
+        };
+        var coverages = new[]
+        {
+            UserFieldsCoverage(
+                OperationExecutionResult.Succeeded,
+                ContentAvailability.Available,
+                sourceScope: "dbo.campos"),
+            UserFieldsCoverage(
+                OperationExecutionResult.Partial,
+                ContentAvailability.Partial,
+                metadataCompleteness: "unknown")
+        };
+
+        Assert.False(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
+            objects, coverages, issues: null));
+
+        var profile = DatabaseUsageProfileAnalytics.Build(objects, coverages);
+        Assert.Contains(profile.ConsistencyAlerts, a =>
+            a.Code == "user_fields.physical_without_campos.coverage_incomplete"
+            && a.Severity == ConsistencyAlertSeverity.Inconclusive);
+        Assert.DoesNotContain(profile.ConsistencyAlerts, a =>
+            a.Code == "user_fields.physical_without_campos");
+    }
+
+    [Fact]
+    public void PhcUserFields_metadata_visibility_complete_allows_physical_coverage()
+    {
+        var objects = new[]
+        {
+            Table("campos", 2),
+            Campo("st", "cor"),
+            UserField("st", "u_cor"),
+            UserField("st", "u_extra")
+        };
+        var coverages = new[]
+        {
+            UserFieldsCoverage(
+                OperationExecutionResult.Succeeded,
+                ContentAvailability.Available,
+                sourceScope: "dbo.campos"),
+            UserFieldsCoverage(
+                OperationExecutionResult.Succeeded,
+                ContentAvailability.Available,
+                metadataCompleteness: "complete")
+        };
+
+        Assert.True(DashboardSourceCompleteness.CamposSourceCompleteEnoughForOrphanConclusion(
+            objects, coverages, issues: null));
+    }
+
+    [Fact]
     public void PhcUserFields_rejects_missing_or_unrecognized_physical_scope()
     {
         var objects = new[] { Table("campos", 0), UserField("st", "u_extra") };
@@ -448,8 +507,19 @@ public class DashboardCoverageAlertTests
         OperationExecutionResult result,
         ContentAvailability content,
         int observedCount = 1,
-        string? sourceScope = null) =>
-        new(
+        string? sourceScope = null,
+        string? metadataCompleteness = null)
+    {
+        var scope = new Dictionary<string, string>
+        {
+            ["source"] = sourceScope ?? "sys.columns"
+        };
+        if (metadataCompleteness is not null)
+        {
+            scope["completeness"] = metadataCompleteness;
+        }
+
+        return new OperationCoverage(
             KnownOperations.PhcUserFields,
             KnownOperations.Version,
             true,
@@ -458,9 +528,8 @@ public class DashboardCoverageAlertTests
             content,
             observedCount,
             Array.Empty<string>(),
-            sourceScope is null
-                ? null
-                : new Dictionary<string, string> { ["source"] = sourceScope });
+            scope);
+    }
 
     private static TechnicalObjectRecord Table(string name, long rows, string schema = "dbo") =>
         new(
