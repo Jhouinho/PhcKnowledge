@@ -89,7 +89,9 @@ public static class DashboardSourceCompleteness
             .ToList();
         var physicalCoverages = userFieldsCoverages
             .Where(c => c.Scope is null
-                || !c.Scope.ContainsKey("source"))
+                || !c.Scope.ContainsKey("source")
+                || (c.Scope.TryGetValue("source", out var source)
+                    && string.Equals(source, "sys.columns", StringComparison.OrdinalIgnoreCase)))
             .ToList();
 
         if (userFieldsCoverages.Count > 0)
