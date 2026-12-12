@@ -140,10 +140,37 @@ public sealed class PhcCustomizationsCollector : ICollector
                 () => objectCount,
                 "dbo.campos")
             .ConfigureAwait(false);
+        // sys.columns só é considerado completo quando a conta SQL tem
+        // VIEW DEFINITION efetivo ao nível da base de dados. Sem essa garantia,
+        // o SQL Server pode ocultar metadados sem provocar erro na consulta.
+        var hasDatabaseViewDefinition = await HasDatabaseViewDefinitionPermissionAsync(
+            connection, cancellationToken).ConfigureAwait(false);
+        var physicalUserFieldsScope = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["source"] = "sys.columns",
+            ["completeness"] = hasDatabaseViewDefinition ? "complete" : "unknown"
+        };
+
         await tracker.RunAsync(
                 caps[KnownOperations.PhcUserFields],
-                () => CollectUserFieldsAsync(connection, context, collectedAt, issues, () => objectCount++, Report, cancellationToken),
-                () => objectCount)
+                async () =>
+                {
+                    if (!hasDatabaseViewDefinition)
+                    {
+                        issues.Add(new CollectionIssue(
+                            CollectionIssueSeverity.Warning,
+                            "phc.user_fields.metadata_visibility_limited",
+                            "Não foi possível comprovar visibilidade completa dos metadados SQL; a recolha de u_* será considerada inconclusiva.",
+                            Detail: "É necessária permissão VIEW DEFINITION efetiva ao nível da base de dados para concluir que não existem outras colunas u_*.",
+                            OperationId: KnownOperations.PhcUserFields));
+                    }
+
+                    await CollectUserFieldsAsync(
+                        connection, context, collectedAt, issues, () => objectCount++, Report, cancellationToken)
+                        .ConfigureAwait(false);
+                },
+                () => objectCount,
+                physicalUserFieldsScope)
             .ConfigureAwait(false);
         await tracker.RunOptionalAsync(
                 caps[KnownOperations.PhcEscr],
@@ -1199,6 +1226,31 @@ public sealed class PhcCustomizationsCollector : ICollector
     /// <summary>
     /// Campos de utilizador PHC = colunas físicas cujo nome começa por <c>u_</c>.
     /// </summary>
+    private static async Task<bool> HasDatabaseViewDefinitionPermissionAsync(
+        SqlConnection connection,
+        CancellationToken ct)
+    {
+        try
+        {
+            await using var cmd = connection.CreateCommand();
+            cmd.CommandText = "SELECT HAS_PERMS_BY_NAME(DB_NAME(), N'DATABASE', N'VIEW DEFINITION');";
+            var result = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            return result is not null
+                && result is not DBNull
+                && Convert.ToInt32(result) == 1;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch
+        {
+            // Falha ao verificar permissões não pode ser interpretada como
+            // prova de visibilidade completa.
+            return false;
+        }
+    }
+
     private static async Task CollectUserFieldsAsync(
         SqlConnection connection,
         ScanContext context,
