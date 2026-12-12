@@ -161,7 +161,7 @@ public sealed class PhcCustomizationsCollector : ICollector
                             CollectionIssueSeverity.Warning,
                             "phc.user_fields.metadata_visibility_limited",
                             "Não foi possível comprovar visibilidade completa dos metadados SQL; a recolha de u_* será considerada inconclusiva.",
-                            Detail: "É necessária permissão VIEW DEFINITION efetiva ao nível da base de dados para concluir que não existem outras colunas u_*.",
+                            Detail: "VIEW DEFINITION ao nível da base de dados não exclui DENY ao nível de objetos; só uma ligação sysadmin permite confirmar visibilidade global.",
                             OperationId: KnownOperations.PhcUserFields));
                     }
 
@@ -1233,11 +1233,26 @@ public sealed class PhcCustomizationsCollector : ICollector
         try
         {
             await using var cmd = connection.CreateCommand();
-            cmd.CommandText = "SELECT HAS_PERMS_BY_NAME(DB_NAME(), N'DATABASE', N'VIEW DEFINITION');";
-            var result = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-            return result is not null
-                && result is not DBNull
-                && Convert.ToInt32(result) == 1;
+            cmd.CommandText =
+                """
+                SELECT
+                    HAS_PERMS_BY_NAME(DB_NAME(), N'DATABASE', N'VIEW DEFINITION'),
+                    IS_SRVROLEMEMBER(N'sysadmin');
+                """;
+            await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            var databaseViewDefinition = !reader.IsDBNull(0)
+                && Convert.ToInt32(reader.GetValue(0)) == 1;
+            var isSysadmin = !reader.IsDBNull(1)
+                && Convert.ToInt32(reader.GetValue(1)) == 1;
+
+            // VIEW DEFINITION ao nível da BD pode ser sobreposto por DENY
+            // ao nível de um objeto. Só sysadmin permite provar visibilidade global.
+            return databaseViewDefinition && isSysadmin;
         }
         catch (OperationCanceledException)
         {
