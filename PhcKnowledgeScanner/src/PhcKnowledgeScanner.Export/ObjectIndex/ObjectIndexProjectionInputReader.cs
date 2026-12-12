@@ -1,3 +1,4 @@
+using PhcKnowledgeScanner.Abstractions.Inventory;
 using PhcKnowledgeScanner.Abstractions.Workspace;
 
 namespace PhcKnowledgeScanner.Export.ObjectIndex;
@@ -37,8 +38,13 @@ public sealed class ObjectIndexProjectionInputReader
                 "The workspace does not contain a CaptureId.");
         }
 
-        var objects = await workspace.GetObjectsAsync(cancellationToken: cancellationToken)
+        var allObjects = await workspace.GetObjectsAsync(cancellationToken: cancellationToken)
             .ConfigureAwait(false);
+        // Heurísticas só do Dashboard (ex.: phc.stock_dimensions) ficam no SQLite local
+        // e não entram no Object Index / pacote IKP.
+        var objects = allObjects
+            .Where(o => !DashboardLocalAnalysis.IsExportExcluded(o))
+            .ToArray();
         var issues = await workspace.GetIssuesAsync(cancellationToken).ConfigureAwait(false);
         var artifacts = await workspace.GetArtifactsAsync(cancellationToken).ConfigureAwait(false);
 

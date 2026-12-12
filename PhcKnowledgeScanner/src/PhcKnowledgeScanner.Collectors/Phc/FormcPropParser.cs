@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace PhcKnowledgeScanner.Collectors.Phc;
 
-/// <summary>Parse formc.prop — DOC-12 grelhas ocultas (udcVisible + Xexpressao).</summary>
+/// <summary>Parse formc.prop — DOC-12 grelhas ocultas (udcVisible + Xexpressao) e resumo de desenho.</summary>
 public static partial class FormcPropParser
 {
     [GeneratedRegex(
@@ -15,6 +15,11 @@ public static partial class FormcPropParser
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex XexpressaoRegex();
 
+    [GeneratedRegex(
+        @"^(?<k>Name|Caption|Class|BaseClass|ControlSource|Left|Top|Width|Height|Enabled|ReadOnly|Visible|ToolTipText)\s*=\s*(?<v>.*)$",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.Multiline)]
+    private static partial Regex PropLineRegex();
+
     public static FormcPropParseResult Parse(string? prop)
     {
         if (string.IsNullOrEmpty(prop))
@@ -23,6 +28,46 @@ public static partial class FormcPropParser
         }
 
         return new FormcPropParseResult(TryParseUdcVisible(prop), TryExtractXexpressao(prop));
+    }
+
+    /// <summary>Extrai propriedades de desenho relevantes para o resumo da personalização.</summary>
+    public static IReadOnlyDictionary<string, string> ExtractDesignProps(string? prop)
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrEmpty(prop))
+        {
+            return result;
+        }
+
+        foreach (Match match in PropLineRegex().Matches(prop))
+        {
+            var key = match.Groups["k"].Value.Trim();
+            var val = StripQuotes(match.Groups["v"].Value.Trim());
+            if (string.IsNullOrWhiteSpace(val))
+            {
+                continue;
+            }
+
+            // primeira ocorrência ganha (props VFP costumam ser únicas)
+            if (!result.ContainsKey(key))
+            {
+                result[key] = val;
+            }
+        }
+
+        return result;
+    }
+
+    private static string StripQuotes(string value)
+    {
+        if (value.Length >= 2
+            && ((value[0] == '"' && value[^1] == '"')
+                || (value[0] == '\'' && value[^1] == '\'')))
+        {
+            return value[1..^1];
+        }
+
+        return value;
     }
 
     public static bool? TryParseUdcVisible(string prop)

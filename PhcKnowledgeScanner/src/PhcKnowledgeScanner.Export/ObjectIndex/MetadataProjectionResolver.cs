@@ -33,6 +33,14 @@ public static class MetadataProjectionResolver
             [ObjectKind.PhcWebCssJs] = new(["codigo", "tipo"], "inativo", ["codigo", "tipo"]),
             [ObjectKind.PhcHiddenGrid] = new(["ecran", "nome", "tag", "tvalobj"], null, ["ecran", "nome", "tag", "tvalobj"]),
             [ObjectKind.PhcCustomScreen] = new(["ecran", "nome", "tabela", "defeito"], "inactivo", ["ecran", "nome", "tabela", "defeito"]),
+            [ObjectKind.PhcInfoPanel] = new(
+                ["sysnmpdu", "descricao", "pduid", "grupo", "hide"],
+                "inactivo",
+                ["sysnmpdu", "descricao", "pduid", "grupo", "hide"]),
+            [ObjectKind.PhcInfoPanelPage] = new(
+                ["titulo", "sysnmpag", "lordem", "tabela", "private"],
+                null,
+                ["titulo", "sysnmpag", "lordem", "tabela", "private"]),
             [ObjectKind.PhcUserTsqlFunction] = new(["classif"], "inactivo", ["classif"])
         };
 

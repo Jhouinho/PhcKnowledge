@@ -23,6 +23,16 @@ public sealed class InventoryAppService : IInventoryAppService
         return await _scanAppService.CurrentWorkspace.GetSummaryAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<WorkspaceCaptureMetadata?> GetCaptureMetadataAsync(CancellationToken cancellationToken = default)
+    {
+        if (_scanAppService.CurrentWorkspace is null)
+        {
+            return null;
+        }
+
+        return await _scanAppService.CurrentWorkspace.GetCaptureMetadataAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<IReadOnlyList<TechnicalObjectRecord>> SearchObjectsAsync(
         string? kind,
         string? search,
@@ -66,6 +76,18 @@ public sealed class InventoryAppService : IInventoryAppService
         }
 
         return await _scanAppService.CurrentWorkspace.GetRelationsAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<DeclaredRelationRecord>> GetDeclaredRelationsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        if (_scanAppService.CurrentWorkspace is null)
+        {
+            return Array.Empty<DeclaredRelationRecord>();
+        }
+
+        return await _scanAppService.CurrentWorkspace.GetDeclaredRelationsAsync(cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<CollectionIssue>> GetIssuesAsync(CancellationToken cancellationToken = default)

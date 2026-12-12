@@ -8,6 +8,8 @@ public interface IInventoryAppService
 {
     Task<WorkspaceSummary?> GetSummaryAsync(CancellationToken cancellationToken = default);
 
+    Task<WorkspaceCaptureMetadata?> GetCaptureMetadataAsync(CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<TechnicalObjectRecord>> SearchObjectsAsync(
         string? kind,
         string? search,
@@ -18,6 +20,8 @@ public interface IInventoryAppService
     Task<string?> GetArtifactTextAsync(string artifactId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<DerivedRelationRecord>> GetRelationsAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<DeclaredRelationRecord>> GetDeclaredRelationsAsync(CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<CollectionIssue>> GetIssuesAsync(CancellationToken cancellationToken = default);
 }

@@ -208,11 +208,28 @@ public sealed class SqlServerStructureCollector : ICollector
                     t.type_desc,
                     t.is_ms_shipped,
                     t.create_date,
-                    t.modify_date
+                    t.modify_date,
+                    (SELECT COUNT(*) FROM sys.columns c WHERE c.object_id = t.object_id) AS column_count,
+                    (SELECT COUNT(*) FROM sys.columns c WHERE c.object_id = t.object_id AND c.name LIKE N'u[_]%') AS user_field_count,
+                    ISNULL((
+                        SELECT SUM(ps.row_count)
+                        FROM sys.dm_db_partition_stats ps
+                        WHERE ps.object_id = t.object_id AND ps.index_id IN (0, 1)
+                    ), 0) AS row_count,
+                    ISNULL((
+                        SELECT SUM(a.total_pages)
+                        FROM sys.partitions p
+                        INNER JOIN sys.allocation_units a ON p.partition_id = a.container_id
+                        WHERE p.object_id = t.object_id AND p.index_id IN (0, 1)
+                    ), 0) * 8 AS size_kb
                 FROM sys.tables t
                 INNER JOIN sys.schemas s ON s.schema_id = t.schema_id
                 ORDER BY s.name, t.name;
                 """;
+
+            var dicTables = await LoadInstallationDicTableNamesAsync(connection, issues, report, ct)
+                .ConfigureAwait(false);
+            var hasDic = dicTables.Count > 0;
 
             var tableRecords = new List<TechnicalObjectRecord>();
             var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
@@ -221,6 +238,7 @@ public sealed class SqlServerStructureCollector : ICollector
                 [TableInventoryClassification.CandidateCustom] = 0,
                 [TableInventoryClassification.ApplicationOrUnknown] = 0
             };
+            var missingFromDic = 0;
 
             await using (var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false))
             {
@@ -233,8 +251,26 @@ public sealed class SqlServerStructureCollector : ICollector
                     var isMsShipped = !reader.IsDBNull(4) && reader.GetBoolean(4);
                     var createDate = reader.IsDBNull(5) ? (DateTime?)null : reader.GetDateTime(5);
                     var modifyDate = reader.IsDBNull(6) ? (DateTime?)null : reader.GetDateTime(6);
+                    var columnCount = reader.IsDBNull(7) ? 0 : Convert.ToInt32(reader.GetValue(7));
+                    var userFieldCount = reader.IsDBNull(8) ? 0 : Convert.ToInt32(reader.GetValue(8));
+                    var rowCount = reader.IsDBNull(9) ? 0L : Convert.ToInt64(reader.GetValue(9));
+                    var sizeKb = reader.IsDBNull(10) ? 0L : Convert.ToInt64(reader.GetValue(10));
                     var classification = TableInventoryClassification.Classify(isMsShipped, name);
                     counts[classification] = counts.GetValueOrDefault(classification) + 1;
+
+                    // dbo.dic lista nomes sem schema (PHC standard em dbo).
+                    // Não marcar tabelas noutros esquemas como "fora do dic" por homónimos.
+                    bool? inDic = null;
+                    if (hasDic
+                        && !isMsShipped
+                        && schema.Equals(TableIdentity.DefaultSchema, StringComparison.OrdinalIgnoreCase))
+                    {
+                        inDic = dicTables.Contains(name);
+                        if (inDic == false)
+                        {
+                            missingFromDic++;
+                        }
+                    }
 
                     var summary = JsonSerializer.Serialize(new
                     {
@@ -243,8 +279,14 @@ public sealed class SqlServerStructureCollector : ICollector
                         isMsShipped,
                         classification,
                         namePrefixU = TableInventoryClassification.IsCandidateCustomName(name),
+                        columnCount,
+                        userFieldCount,
+                        rowCount,
+                        sizeKb,
                         createDate = createDate?.ToString("O"),
-                        modifyDate = modifyDate?.ToString("O")
+                        modifyDate = modifyDate?.ToString("O"),
+                        inInstallationDictionary = inDic,
+                        dictionarySource = hasDic ? "dbo.dic" : null
                     }, JsonOptions);
 
                     tableRecords.Add(new TechnicalObjectRecord(
@@ -258,6 +300,39 @@ public sealed class SqlServerStructureCollector : ICollector
                         summary,
                         collectedAt));
                 }
+            }
+
+            if (hasDic)
+            {
+                var dicJson = JsonSerializer.Serialize(
+                    dicTables.OrderBy(t => t, StringComparer.OrdinalIgnoreCase).ToList(),
+                    JsonOptions);
+                var dicArtifact = await context.Workspace!.SaveArtifactAsync(
+                    CollectorId,
+                    "phc/dic/installation-tables.json",
+                    Encoding.UTF8.GetBytes(dicJson),
+                    "application/json",
+                    new Dictionary<string, string> { ["encoding"] = "utf-8", ["source"] = "dbo.dic" },
+                    ct).ConfigureAwait(false);
+
+                await context.Workspace.UpsertObjectAsync(
+                    new TechnicalObjectRecord(
+                        "phc.data_dictionary:dbo.dic",
+                        ObjectKind.PhcDataDictionary,
+                        "dbo.dic",
+                        "dbo",
+                        null,
+                        CollectorId,
+                        dicArtifact,
+                        JsonSerializer.Serialize(new
+                        {
+                            source = "dbo.dic",
+                            tableCount = dicTables.Count,
+                            physicalTablesMissingFromDic = missingFromDic
+                        }, JsonOptions),
+                        collectedAt),
+                    ct).ConfigureAwait(false);
+                bump();
             }
 
             if (tableRecords.Count == 0)
@@ -289,7 +364,23 @@ public sealed class SqlServerStructureCollector : ICollector
                     $"Tabelas físicas: {tableRecords.Count} encontradas e materializadas "
                     + $"(sql_system={counts[TableInventoryClassification.SqlSystem]}, "
                     + $"candidate_custom={counts[TableInventoryClassification.CandidateCustom]}, "
-                    + $"application_or_unknown={counts[TableInventoryClassification.ApplicationOrUnknown]}).")
+                    + $"application_or_unknown={counts[TableInventoryClassification.ApplicationOrUnknown]}"
+                    + (hasDic
+                        ? $", dic={dicTables.Count}, fora_do_dic={missingFromDic}"
+                        : ", dic=n/d")
+                    + ").")
+                .ConfigureAwait(false);
+
+            // Sinal só para o Dashboard: não incrementa a cobertura de tabelas nem
+            // entra no Object Index / ZIP (ver DashboardLocalAnalysis).
+            await CollectStockDimensionSignalsAsync(
+                    connection,
+                    context,
+                    collectedAt,
+                    issues,
+                    bump: static () => { },
+                    report,
+                    ct)
                 .ConfigureAwait(false);
         }
         catch (Exception ex)
@@ -299,6 +390,363 @@ public sealed class SqlServerStructureCollector : ICollector
                 "Não foi possível consultar o inventário de tabelas (sys.tables/sys.schemas). Possível falta de permissões.",
                 ex));
         }
+    }
+
+    /// <summary>
+    /// Sinais de utilização de cores, tamanhos e lotes (grelha SX / catálogos SGC·SGT / movimentos SL).
+    /// Apenas SELECT; ignora tabelas ou colunas em falta.
+    /// </summary>
+    private static async Task CollectStockDimensionSignalsAsync(
+        SqlConnection connection,
+        ScanContext context,
+        DateTimeOffset collectedAt,
+        List<CollectionIssue> issues,
+        Action bump,
+        Func<string, Task> report,
+        CancellationToken ct)
+    {
+        try
+        {
+            var sxCor = await ExistsNonEmptyStringAsync(connection, "sx", "cor", ct).ConfigureAwait(false);
+            var sxTam = await ExistsNonEmptyStringAsync(connection, "sx", "tam", ct).ConfigureAwait(false);
+            var sgcHasRows = await ExistsAnyRowAsync(connection, "sgc", ct).ConfigureAwait(false);
+            var sgtHasRows = await ExistsAnyRowAsync(connection, "sgt", ct).ConfigureAwait(false);
+            var slLote = await ExistsNonEmptyStringAsync(connection, "sl", "lote", ct).ConfigureAwait(false);
+            var stUsaLote = await ExistsTruthyBitAsync(connection, "st", "usalote", ct).ConfigureAwait(false);
+
+            var colors = BuildDimensionProbe(
+                valuePresent: sxCor,
+                catalogPresent: sgcHasRows,
+                valueSource: "SX.cor",
+                catalogSource: "SGC");
+            var sizes = BuildDimensionProbe(
+                valuePresent: sxTam,
+                catalogPresent: sgtHasRows,
+                valueSource: "SX.tam",
+                catalogSource: "SGT");
+            var lots = BuildLotsProbe(slLote, stUsaLote);
+
+            var summary = JsonSerializer.Serialize(new
+            {
+                sourceNote = "Probe EXISTS/TOP 1: SX.cor/tam, SGC/SGT, SL.lote, ST.usalote.",
+                colors = new { state = colors.State, evidence = colors.Evidence },
+                sizes = new { state = sizes.State, evidence = sizes.Evidence },
+                lots = new { state = lots.State, evidence = lots.Evidence },
+                raw = new
+                {
+                    sxCorFilled = sxCor,
+                    sxTamFilled = sxTam,
+                    sgcHasRows,
+                    sgtHasRows,
+                    slLoteFilled = slLote,
+                    stUsaLote
+                }
+            }, JsonOptions);
+
+            await context.Workspace!.UpsertObjectAsync(
+                new TechnicalObjectRecord(
+                    StockDimensionAnalytics.ObjectId,
+                    ObjectKind.PhcStockDimensions,
+                    "stock_dimensions",
+                    "dbo",
+                    null,
+                    CollectorId,
+                    null,
+                    summary,
+                    collectedAt),
+                ct).ConfigureAwait(false);
+            bump();
+
+            await report(
+                    $"Dimensões stock: cores={colors.State}, tamanhos={sizes.State}, lotes={lots.State}.")
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            issues.Add(Issue(
+                "sql.tables.stock_dimensions",
+                "Não foi possível avaliar utilização de cores/tamanhos/lotes.",
+                ex));
+            await report("Dimensões stock: falha no probe.").ConfigureAwait(false);
+        }
+    }
+
+    private readonly record struct DimensionProbeResult(string State, string Evidence);
+
+    private static DimensionProbeResult BuildDimensionProbe(
+        bool? valuePresent,
+        bool? catalogPresent,
+        string valueSource,
+        string catalogSource)
+    {
+        if (valuePresent is null && catalogPresent is null)
+        {
+            return new DimensionProbeResult(
+                "absent",
+                $"Sem {valueSource.Split('.')[0]} nem {catalogSource} na instalação.");
+        }
+
+        // Utilização efectiva = valores preenchidos; catálogo sozinho = só configuração.
+        if (valuePresent is true)
+        {
+            var parts = new List<string> { $"{valueSource} com valor não vazio" };
+            if (catalogPresent is true)
+            {
+                parts.Add($"{catalogSource} com pelo menos uma linha");
+            }
+
+            return new DimensionProbeResult("detected", string.Join(" · ", parts) + ".");
+        }
+
+        if (catalogPresent is true)
+        {
+            return new DimensionProbeResult(
+                "configured",
+                $"{catalogSource} com pelo menos uma linha · {valueSource} sem valores (ou não avaliado).");
+        }
+
+        var present = new List<string>();
+        if (valuePresent is not null)
+        {
+            present.Add($"{valueSource} sem valores");
+        }
+
+        if (catalogPresent is not null)
+        {
+            present.Add($"{catalogSource} vazio");
+        }
+
+        return new DimensionProbeResult("not_used", string.Join(" · ", present) + ".");
+    }
+
+    private static DimensionProbeResult BuildLotsProbe(bool? slLote, bool? stUsaLote)
+    {
+        if (slLote is null && stUsaLote is null)
+        {
+            return new DimensionProbeResult(
+                "absent",
+                "Sem SL.lote nem ST.usalote na instalação.");
+        }
+
+        // Movimentos com lote = utilização; só ST.usalote = configuração de artigos.
+        if (slLote is true)
+        {
+            var parts = new List<string> { "SL.lote com valor não vazio" };
+            if (stUsaLote is true)
+            {
+                parts.Add("ST.usalote activo");
+            }
+
+            return new DimensionProbeResult("detected", string.Join(" · ", parts) + ".");
+        }
+
+        if (stUsaLote is true)
+        {
+            return new DimensionProbeResult(
+                "configured",
+                "ST.usalote activo · SL.lote sem valores (ou não avaliado).");
+        }
+
+        var present = new List<string>();
+        if (slLote is not null)
+        {
+            present.Add("SL.lote sem valores");
+        }
+
+        if (stUsaLote is not null)
+        {
+            present.Add("ST.usalote sem artigos activos");
+        }
+
+        return new DimensionProbeResult("not_used", string.Join(" · ", present) + ".");
+    }
+
+    /// <returns><c>true</c>/<c>false</c> se a coluna existe; <c>null</c> se a tabela/coluna não existir.</returns>
+    private static async Task<bool?> ExistsNonEmptyStringAsync(
+        SqlConnection connection,
+        string table,
+        string column,
+        CancellationToken ct)
+    {
+        if (!await ColumnExistsAsync(connection, table, column, ct).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        await using var cmd = connection.CreateCommand();
+        cmd.CommandTimeout = 120;
+        cmd.CommandText =
+            $"""
+             SELECT CASE
+               WHEN EXISTS (
+                 SELECT 1
+                 FROM dbo.[{EscapeIdent(table)}] WITH (NOLOCK)
+                 WHERE NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(4000), [{EscapeIdent(column)}]))), N'') IS NOT NULL
+               ) THEN CAST(1 AS bit)
+               ELSE CAST(0 AS bit)
+             END;
+             """;
+        var result = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+        return result is null or DBNull ? false : Convert.ToBoolean(result);
+    }
+
+    /// <returns><c>true</c>/<c>false</c> se a tabela existe; <c>null</c> se a tabela não existir.</returns>
+    private static async Task<bool?> ExistsAnyRowAsync(
+        SqlConnection connection,
+        string table,
+        CancellationToken ct)
+    {
+        if (!await TableExistsAsync(connection, table, ct).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        await using var cmd = connection.CreateCommand();
+        cmd.CommandTimeout = 120;
+        cmd.CommandText =
+            $"""
+             SELECT CASE
+               WHEN EXISTS (
+                 SELECT 1
+                 FROM dbo.[{EscapeIdent(table)}] WITH (NOLOCK)
+               ) THEN CAST(1 AS bit)
+               ELSE CAST(0 AS bit)
+             END;
+             """;
+        var result = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+        return result is null or DBNull ? false : Convert.ToBoolean(result);
+    }
+
+    /// <returns><c>true</c>/<c>false</c> se a coluna existe; <c>null</c> se a tabela/coluna não existir.</returns>
+    private static async Task<bool?> ExistsTruthyBitAsync(
+        SqlConnection connection,
+        string table,
+        string column,
+        CancellationToken ct)
+    {
+        if (!await ColumnExistsAsync(connection, table, column, ct).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        await using var cmd = connection.CreateCommand();
+        cmd.CommandTimeout = 120;
+        cmd.CommandText =
+            $"""
+             SELECT CASE
+               WHEN EXISTS (
+                 SELECT 1
+                 FROM dbo.[{EscapeIdent(table)}] WITH (NOLOCK)
+                 WHERE CONVERT(int, [{EscapeIdent(column)}]) <> 0
+               ) THEN CAST(1 AS bit)
+               ELSE CAST(0 AS bit)
+             END;
+             """;
+        var result = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
+        return result is null or DBNull ? false : Convert.ToBoolean(result);
+    }
+
+    private static async Task<bool> TableExistsAsync(
+        SqlConnection connection,
+        string table,
+        CancellationToken ct)
+    {
+        await using var cmd = connection.CreateCommand();
+        cmd.CommandText =
+            """
+            SELECT CASE WHEN OBJECT_ID(@name, N'U') IS NULL THEN 0 ELSE 1 END;
+            """;
+        cmd.Parameters.AddWithValue("@name", "dbo." + table);
+        var exists = Convert.ToInt32(await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false));
+        return exists == 1;
+    }
+
+    private static async Task<bool> ColumnExistsAsync(
+        SqlConnection connection,
+        string table,
+        string column,
+        CancellationToken ct)
+    {
+        if (!await TableExistsAsync(connection, table, ct).ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        await using var cmd = connection.CreateCommand();
+        cmd.CommandText =
+            """
+            SELECT CASE WHEN COL_LENGTH(@table, @column) IS NULL THEN 0 ELSE 1 END;
+            """;
+        cmd.Parameters.AddWithValue("@table", "dbo." + table);
+        cmd.Parameters.AddWithValue("@column", column);
+        var exists = Convert.ToInt32(await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false));
+        return exists == 1;
+    }
+
+    private static string EscapeIdent(string name) =>
+        name.Replace("]", "]]", StringComparison.Ordinal);
+
+
+    /// <summary>
+    /// Tabelas declaradas no dicionário de dados PHC da instalação (<c>dbo.dic.tabela</c>).
+    /// </summary>
+    private static async Task<HashSet<string>> LoadInstallationDicTableNamesAsync(
+        SqlConnection connection,
+        List<CollectionIssue> issues,
+        Func<string, Task> report,
+        CancellationToken ct)
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            await using (var existsCmd = connection.CreateCommand())
+            {
+                existsCmd.CommandText =
+                    """
+                    SELECT CASE WHEN OBJECT_ID(N'dbo.dic', N'U') IS NULL THEN 0 ELSE 1 END;
+                    """;
+                var exists = Convert.ToInt32(await existsCmd.ExecuteScalarAsync(ct).ConfigureAwait(false));
+                if (exists == 0)
+                {
+                    issues.Add(new CollectionIssue(
+                        CollectionIssueSeverity.Warning,
+                        "sql.tables.dic_missing",
+                        "dbo.dic não encontrado — não é possível cruzar tabelas físicas com o dicionário da instalação."));
+                    await report("Dicionário dbo.dic: ausente.").ConfigureAwait(false);
+                    return set;
+                }
+            }
+
+            await using var cmd = connection.CreateCommand();
+            cmd.CommandTimeout = 120;
+            cmd.CommandText =
+                """
+                SELECT DISTINCT RTRIM(tabela) AS tabela
+                FROM dbo.dic WITH (NOLOCK)
+                WHERE NULLIF(LTRIM(RTRIM(tabela)), N'') IS NOT NULL;
+                """;
+            await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                var name = reader.IsDBNull(0) ? null : reader.GetString(0);
+                if (!string.IsNullOrWhiteSpace(name))
+                {
+                    set.Add(name.Trim());
+                }
+            }
+
+            await report($"Dicionário dbo.dic: {set.Count} tabela(s) distintas.").ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            issues.Add(Issue(
+                "sql.tables.dic",
+                "Não foi possível ler o dicionário de dados (dbo.dic) da instalação.",
+                ex));
+            await report("Dicionário dbo.dic: falha na leitura.").ConfigureAwait(false);
+        }
+
+        return set;
     }
 
     private static async Task CollectPrimaryKeysAsync(

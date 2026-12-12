@@ -5,37 +5,127 @@
         Title="PHC Knowledge Scanner"
         Height="860" Width="1360"
         MinHeight="680" MinWidth="1080"
+        WindowState="Maximized"
         Background="{StaticResource BgBrush}"
         Foreground="{StaticResource TextBrush}"
         WindowStartupLocation="CenterScreen"
         FontFamily="{StaticResource UiFont}">
   <Grid>
     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="248"/>
+      <ColumnDefinition x:Name="ColSidebar" Width="248"/>
       <ColumnDefinition Width="*"/>
     </Grid.ColumnDefinitions>
 
-    <!-- Nav -->
-    <Border Grid.Column="0" Background="#0F1218" BorderBrush="{StaticResource BorderBrushKey}" BorderThickness="0,0,1,0" Padding="18,22">
+    <!-- Nav (portal HTML) -->
+    <Border x:Name="SidebarRoot" Grid.Column="0" Background="{StaticResource PanelBrush}"
+            BorderBrush="{StaticResource BorderBrushKey}" BorderThickness="0,0,1,0" Padding="12,10,12,14">
       <DockPanel>
         <StackPanel DockPanel.Dock="Top">
-          <TextBlock Text="PHC" FontFamily="{StaticResource DisplayFont}" FontSize="11" FontWeight="Bold"
-                     Foreground="{StaticResource AccentBrush}"/>
-          <TextBlock Text="Knowledge Scanner" FontFamily="{StaticResource DisplayFont}" FontSize="20" FontWeight="SemiBold"
-                     Foreground="{StaticResource TextBrush}" Margin="0,4,0,20" TextWrapping="Wrap"/>
-          <Button x:Name="NavConnection" Content="Ligação" Style="{StaticResource NavButtonSelected}" Click="Nav_Click" Tag="connection"/>
-          <Button x:Name="NavProgress" Content="Recolha" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="progress"/>
-          <Button x:Name="NavDashboard" Content="Dashboard" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="dashboard"/>
-          <Button x:Name="NavInventory" Content="Inventário" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="inventory"/>
-          <Button x:Name="NavExplorer" Content="Explorador" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="explorer"/>
-          <Button x:Name="NavAnalysis" Content="Análise" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="analysis"/>
-          <Button x:Name="NavExport" Content="Exportação" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="export"/>
+          <DockPanel Margin="4,0,0,12" LastChildFill="True">
+            <Button x:Name="BtnSidebarToggle" DockPanel.Dock="Right"
+                    Style="{StaticResource GhostButton}"
+                    VerticalAlignment="Top"
+                    Margin="6,0,0,0"
+                    Padding="6,4" MinWidth="30"
+                    Click="BtnSidebarToggle_Click"
+                    ToolTip="Recolher menu">
+              <Path Style="{StaticResource NavIconGlowBlue}" Data="{StaticResource IconCollapse}"/>
+            </Button>
+            <StackPanel x:Name="PanelBrandText" VerticalAlignment="Center"
+                        Cursor="Hand" MouseLeftButtonUp="BrandMark_Click" ToolTip="Expandir / recolher menu">
+              <TextBlock Text="PHC Knowledge" FontSize="15" FontWeight="SemiBold"/>
+              <TextBlock Text="SCANNER" FontSize="10" FontWeight="Bold"
+                         Foreground="{StaticResource MutedBrush}" Margin="0,1,0,0"/>
+            </StackPanel>
+          </DockPanel>
+
+          <TextBlock x:Name="TxtNavLabel" Text="WORKSPACE" FontSize="10" FontWeight="Bold"
+                     Foreground="{StaticResource MutedBrush}" Margin="8,0,0,6"/>
+
+          <Button x:Name="NavConnection" Style="{StaticResource NavButtonSelected}" Click="Nav_Click" Tag="connection" ToolTip="Ligação">
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource NavIconBadgeBlue}">
+                <Path Style="{StaticResource NavIconGlowBlue}" Data="{StaticResource IconLink}"/>
+              </Border>
+              <TextBlock x:Name="NavConnectionText" Text="Ligação" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button x:Name="NavProgress" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="progress" ToolTip="Recolha">
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource NavIconBadgeViolet}">
+                <Path Style="{StaticResource NavIconGlowViolet}" Data="{StaticResource IconCollect}"/>
+              </Border>
+              <TextBlock x:Name="NavProgressText" Text="Recolha" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button x:Name="NavDashboard" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="dashboard" ToolTip="Dashboard">
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource NavIconBadgeViolet}">
+                <Path Style="{StaticResource NavIconGlowViolet}" Data="{StaticResource IconHome}"/>
+              </Border>
+              <TextBlock x:Name="NavDashboardText" Text="Dashboard" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button x:Name="NavInventory" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="inventory" ToolTip="Inventário">
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource NavIconBadgeEmerald}">
+                <Path Style="{StaticResource NavIconGlowEmerald}" Data="{StaticResource IconList}"/>
+              </Border>
+              <TextBlock x:Name="NavInventoryText" Text="Inventário" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button x:Name="NavExplorer" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="explorer" ToolTip="Explorador">
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource NavIconBadgeBlue}">
+                <Path Style="{StaticResource NavIconGlowBlue}" Data="{StaticResource IconSearch}"/>
+              </Border>
+              <TextBlock x:Name="NavExplorerText" Text="Explorador" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button x:Name="NavAnalysis" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="analysis" ToolTip="Análise">
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource NavIconBadgeCyan}">
+                <Path Style="{StaticResource NavIconGlowCyan}" Data="{StaticResource IconChart}"/>
+              </Border>
+              <TextBlock x:Name="NavAnalysisText" Text="Análise" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button x:Name="NavExport" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="export" ToolTip="Exportação">
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource NavIconBadgeAmber}">
+                <Path Style="{StaticResource NavIconGlowAmber}" Data="{StaticResource IconExport}"/>
+              </Border>
+              <TextBlock x:Name="NavExportText" Text="Exportação" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
         </StackPanel>
-        <Border DockPanel.Dock="Bottom" Background="#14181F" CornerRadius="12" Padding="12" Margin="0,16,0,0"
-                BorderBrush="{StaticResource BorderBrushKey}" BorderThickness="1">
-          <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="11" LineHeight="16"
-                     Text="SQL em leitura. Factos ≠ inferências."/>
-        </Border>
+
+        <StackPanel x:Name="PanelEnvCard" DockPanel.Dock="Bottom" Margin="0,16,0,0">
+          <Border Background="{StaticResource Panel2Brush}" CornerRadius="10" Padding="12"
+                  BorderBrush="{StaticResource BorderBrushKey}" BorderThickness="1" Margin="0,0,0,10">
+            <StackPanel>
+              <DockPanel>
+                <TextBlock Text="AMBIENTE" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                  <Ellipse Width="7" Height="7" Fill="{StaticResource OkBrush}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                  <TextBlock Text="Local" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
+                </StackPanel>
+              </DockPanel>
+              <TextBlock Text="SQL em leitura" FontWeight="SemiBold" Margin="0,5,0,0" FontSize="12"/>
+            </StackPanel>
+          </Border>
+          <StackPanel Orientation="Horizontal" Margin="2,0,0,0">
+            <Border Width="30" Height="30" CornerRadius="15" Margin="0,0,10,0"
+                    Background="#354C60">
+              <TextBlock Text="AD" FontSize="11" FontWeight="Bold" Foreground="#D7E8F5"
+                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="Admin" FontSize="12" FontWeight="SemiBold"/>
+              <TextBlock Text="Administrador" FontSize="10" Foreground="{StaticResource MutedBrush}"/>
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
       </DockPanel>
     </Border>
 
@@ -49,6 +139,7 @@
           <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <StackPanel Grid.Row="0">
+          <TextBlock Style="{StaticResource PageEyebrow}" Text="OPERAÇÃO"/>
           <TextBlock Style="{StaticResource PageTitle}" Text="Ligação SQL Server"/>
           <TextBlock Style="{StaticResource PageSubtitle}" Text="Ligue à base PHC e inicie a recolha técnica."/>
         </StackPanel>
@@ -106,7 +197,10 @@
           <RowDefinition Height="Auto"/>
           <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <TextBlock Style="{StaticResource PageTitle}" Text="Progresso da recolha"/>
+        <StackPanel>
+          <TextBlock Style="{StaticResource PageEyebrow}" Text="OPERAÇÃO"/>
+          <TextBlock Style="{StaticResource PageTitle}" Text="Progresso da recolha"/>
+        </StackPanel>
         <Border Grid.Row="1" Style="{StaticResource Card}">
           <StackPanel>
             <TextBlock x:Name="TxtProgressStage" Text="Aguardando..." FontSize="16"/>
@@ -129,14 +223,15 @@
         <StackPanel Margin="0,0,12,0">
           <DockPanel Margin="0,0,0,16">
             <StackPanel>
+              <TextBlock Style="{StaticResource PageEyebrow}" Text="WORKSPACE"/>
               <TextBlock Style="{StaticResource PageTitle}" Text="Dashboard" Margin="0"/>
               <TextBlock Style="{StaticResource PageSubtitle}" Margin="0,4,0,0"
                          Text="Resumo da última recolha — personalizações e estrutura custom."/>
             </StackPanel>
-            <Border DockPanel.Dock="Right" x:Name="BadgeDashStatus" CornerRadius="999" Padding="14,7"
+            <Border DockPanel.Dock="Right" x:Name="BadgeDashStatus" CornerRadius="6" Padding="10,6"
                     Background="#1A2A20" BorderBrush="#2F5A40" BorderThickness="1"
                     VerticalAlignment="Top" Margin="12,0,0,0">
-              <TextBlock x:Name="TxtDashBadge" Text="—" Foreground="#5ECF8E" FontWeight="SemiBold" FontSize="12"/>
+              <TextBlock x:Name="TxtDashBadge" Text="—" Foreground="{StaticResource OkBrush}" FontWeight="SemiBold" FontSize="12"/>
             </Border>
           </DockPanel>
 
@@ -144,10 +239,89 @@
             <StackPanel>
               <TextBlock x:Name="TxtDashInstallation" FontSize="18" FontWeight="SemiBold"/>
               <TextBlock x:Name="TxtDashStatus" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+              <WrapPanel x:Name="PanelInstallMeta" Margin="0,12,0,0"/>
             </StackPanel>
           </Border>
 
           <UniformGrid x:Name="PanelKpiCards" Columns="3" Margin="0,0,0,14"/>
+
+          <Border Style="{StaticResource Card}" Margin="0,0,0,14" Padding="18">
+            <StackPanel>
+              <TextBlock Text="Perfil de utilização" FontSize="16" FontWeight="SemiBold"/>
+              <TextBlock x:Name="TxtUsageHeadline" FontSize="18" FontWeight="SemiBold" Margin="0,10,0,0" TextWrapping="Wrap"/>
+              <TextBlock x:Name="TxtUsageNarrative" Foreground="{StaticResource SoftBrush}" Margin="0,8,0,0"
+                         FontSize="13" TextWrapping="Wrap" LineHeight="20"/>
+              <StackPanel x:Name="PanelUsageAlerts" Margin="0,12,0,0"/>
+              <StackPanel x:Name="PanelUsageSignals" Margin="0,8,0,0"/>
+              <TextBlock x:Name="TxtUsageConfidence" Foreground="{StaticResource MutedBrush}" FontSize="11"
+                         Margin="0,10,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+
+          <Grid Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="14"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Style="{StaticResource Card}" Padding="18" MinHeight="280">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Áreas em uso" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                <StackPanel x:Name="PanelUsageModules"/>
+              </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="18" MinHeight="280">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                  <TextBlock Text="Maiores volumes de negócio" FontSize="15" FontWeight="SemiBold"/>
+                  <TextBlock Text="Só tabelas de área (sem dic, logs nem catálogos)."
+                             Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,4,0,0"/>
+                </StackPanel>
+                <StackPanel x:Name="PanelUsageVolumes"/>
+              </DockPanel>
+            </Border>
+          </Grid>
+
+          <Border Style="{StaticResource Card}" Margin="0,0,0,14" Padding="18">
+            <StackPanel>
+              <TextBlock Text="Resumo da recolha" FontSize="16" FontWeight="SemiBold"/>
+              <TextBlock x:Name="TxtDashCaptureSummary" Visibility="Collapsed"/>
+              <WrapPanel x:Name="PanelCaptureSummary" Margin="0,12,0,0"/>
+            </StackPanel>
+          </Border>
+
+          <Grid Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="14"/>
+              <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Style="{StaticResource Card}" Padding="18" MinHeight="320">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                  <TextBlock Text="Top 20 tabelas · campos" FontSize="15" FontWeight="SemiBold"/>
+                  <TextBlock Text="Colunas físicas vs limite PHC de 255 campos/tabela. Cores de alerta por ocupação."
+                             Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap"/>
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="420">
+                  <StackPanel x:Name="PanelTopColumns"/>
+                </ScrollViewer>
+              </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="18" MinHeight="320">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                  <TextBlock Text="Possível lixo na BD" FontSize="15" FontWeight="SemiBold"/>
+                  <TextBlock x:Name="TxtDashJunkSummary"
+                             Text="Inclui BACKUP%, nomes de cópia/teste e tabelas ausentes do dbo.dic (quando recolhido). Sem dic, só padrões de nome — o catálogo embutido não marca lixo. Exclui Syslog KApps."
+                             Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap"/>
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="420">
+                  <StackPanel x:Name="PanelJunkTables"/>
+                </ScrollViewer>
+              </DockPanel>
+            </Border>
+          </Grid>
 
           <Border Style="{StaticResource Card}" Margin="0,0,0,14" Padding="18" MinHeight="200">
             <DockPanel>
@@ -202,192 +376,220 @@
       </ScrollViewer>
 
       <!-- Inventário: workspace SQLite existente (ScanKnowledgeSession) -->
-      <Grid x:Name="PageInventory" Visibility="Collapsed">
+      <Grid x:Name="PageInventory" Visibility="Collapsed" Margin="0,0,8,0"
+            VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
         <Grid.RowDefinitions>
-          <RowDefinition Height="Auto"/>
           <RowDefinition Height="Auto"/>
           <RowDefinition Height="Auto"/>
           <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="0,0,0,12">
-          <TextBlock Style="{StaticResource PageTitle}" Text="Inventário de tabelas"/>
-          <TextBlock Style="{StaticResource PageSubtitle}"
-                     Text="Abra um workspace SQLite existente (read-only). Pesquisa em memória — sem nova recolha."/>
-        </StackPanel>
+        <DockPanel Grid.Row="0" Margin="0,0,0,12" LastChildFill="True">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+            <Button Content="Abrir workspace…" Style="{StaticResource PrimaryButton}"
+                    Click="BtnOpenWorkspace_Click" Margin="0,0,8,0" MinWidth="140" Height="34"/>
+            <Button Content="Fechar sessão" Style="{StaticResource GhostButton}"
+                    Click="BtnCloseWorkspaceSession_Click" MinWidth="110" Height="34" Margin="0"/>
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Style="{StaticResource PageEyebrow}" Text="DESCOBRIR" Margin="0,0,0,2"/>
+            <TextBlock Style="{StaticResource PageTitle}" Text="Inventário de tabelas" Margin="0,0,0,2"/>
+            <TextBlock x:Name="TxtInventorySessionTitle" FontSize="13" FontWeight="SemiBold"
+                       Text="Nenhum workspace aberto"/>
+            <TextBlock x:Name="TxtInventorySessionMeta" Foreground="{StaticResource MutedBrush}"
+                       FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
+                       Text="Seleccione a pasta do scan ou o ficheiro workspace.db."/>
+          </StackPanel>
+        </DockPanel>
 
-        <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,12" Padding="14,12">
-          <DockPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-              <Button Content="Abrir workspace…" Style="{StaticResource PrimaryButton}"
-                      Click="BtnOpenWorkspace_Click" Margin="0,0,8,0" MinWidth="140"/>
-              <Button Content="Fechar sessão" Style="{StaticResource GhostButton}"
-                      Click="BtnCloseWorkspaceSession_Click" MinWidth="110"/>
-            </StackPanel>
-            <StackPanel>
-              <TextBlock x:Name="TxtInventorySessionTitle" FontSize="15" FontWeight="SemiBold"
-                         Text="Nenhum workspace aberto"/>
-              <TextBlock x:Name="TxtInventorySessionMeta" Foreground="{StaticResource MutedBrush}"
-                         FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
-                         Text="Seleccione a pasta do scan ou o ficheiro workspace.db."/>
-            </StackPanel>
-          </DockPanel>
-        </Border>
-
-        <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,0,0,12" Padding="14,12">
-          <Grid>
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*"/>
-              <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <Grid>
+        <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,12" Padding="12,10">
+          <DockPanel LastChildFill="True" VerticalAlignment="Center">
+            <TextBlock x:Name="TxtInventoryResultCount"
+                       DockPanel.Dock="Right"
+                       VerticalAlignment="Center"
+                       Margin="14,0,0,0"
+                       Foreground="{StaticResource MutedBrush}"
+                       FontSize="12"/>
+            <Grid VerticalAlignment="Center">
               <TextBox x:Name="TxtInventorySearch"
+                       Height="34" MinHeight="34"
+                       Margin="0"
+                       Padding="12,0"
                        VerticalContentAlignment="Center"
                        IsEnabled="False"
                        TextChanged="TxtInventorySearch_OnTextChanged"
                        KeyDown="TxtInventorySearch_OnKeyDown"/>
               <TextBlock x:Name="TxtInventorySearchWatermark"
                          Text="Pesquisar tabela (ex.: bo, cl, u_…)"
-                         Margin="14,0,0,0"
+                         Margin="12,0,0,0"
+                         Padding="0"
                          VerticalAlignment="Center"
                          IsHitTestVisible="False"
                          Foreground="{StaticResource MutedBrush}"
                          Opacity="0.7"/>
             </Grid>
-            <TextBlock Grid.Column="1" x:Name="TxtInventoryResultCount"
-                       VerticalAlignment="Center" Margin="14,0,0,0"
-                       Foreground="{StaticResource MutedBrush}" FontSize="12"/>
-          </Grid>
+          </DockPanel>
         </Border>
 
-        <Grid Grid.Row="3">
+        <Grid Grid.Row="2" VerticalAlignment="Stretch">
           <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="280" MinWidth="220"/>
+            <ColumnDefinition Width="240" MinWidth="200"/>
             <ColumnDefinition Width="8"/>
-            <ColumnDefinition Width="*" MinWidth="480"/>
+            <ColumnDefinition Width="1.1*" MinWidth="280"/>
+            <ColumnDefinition Width="8"/>
+            <ColumnDefinition Width="1.2*" MinWidth="320"/>
           </Grid.ColumnDefinitions>
 
-          <Border Grid.Column="0" Style="{StaticResource Card}" Padding="10">
-            <DockPanel>
+          <Border Grid.Column="0" Style="{StaticResource Card}" Padding="10,12" VerticalAlignment="Stretch">
+            <DockPanel LastChildFill="True">
               <TextBlock DockPanel.Dock="Top" Text="Tabelas" FontSize="12" FontWeight="SemiBold"
-                         Foreground="{StaticResource MutedBrush}" Margin="4,2,4,8"/>
+                         Foreground="{StaticResource MutedBrush}" Margin="4,0,4,8"/>
               <ListBox x:Name="LstInventoryTables"
                        DisplayMemberPath="Display"
                        BorderThickness="0"
                        Background="Transparent"
+                       VerticalAlignment="Stretch"
                        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                       SelectionChanged="InventoryTable_OnSelectionChanged"/>
+                       SelectionChanged="InventoryTable_OnSelectionChanged">
+                <ListBox.ItemContainerStyle>
+                  <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                    <Setter Property="Padding" Value="10,7"/>
+                    <Setter Property="Margin" Value="0,0,0,2"/>
+                    <Setter Property="FontSize" Value="13"/>
+                  </Style>
+                </ListBox.ItemContainerStyle>
+              </ListBox>
             </DockPanel>
           </Border>
 
           <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" Background="Transparent"/>
 
-          <Grid Grid.Column="2">
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto"/>
-              <RowDefinition Height="*" MinHeight="160"/>
-              <RowDefinition Height="8"/>
-              <RowDefinition Height="1.2*" MinHeight="180"/>
-            </Grid.RowDefinitions>
-
-            <Border Grid.Row="0" Style="{StaticResource Card}" Padding="14,12" Margin="0,0,0,8">
-              <StackPanel>
+          <Border Grid.Column="2" Style="{StaticResource Card}" Padding="12,12" VerticalAlignment="Stretch">
+            <DockPanel LastChildFill="True">
+              <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                 <TextBlock x:Name="TxtInventoryDetailTitle" FontSize="18" FontWeight="SemiBold"
                            Text="Seleccione uma tabela"/>
                 <TextBlock x:Name="TxtInventoryDetailBody" Margin="0,6,0,0"
-                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                           FontFamily="Consolas" FontSize="11"/>
-                <TextBlock x:Name="TxtInventoryRelationSummary" Margin="0,8,0,0"
+                           Foreground="{StaticResource SoftBrush}" TextWrapping="Wrap"
+                           FontSize="12" LineHeight="18"/>
+                <TextBlock x:Name="TxtInventoryRelationSummary" Margin="0,6,0,0"
                            Foreground="{StaticResource MutedBrush}" FontSize="12"/>
               </StackPanel>
-            </Border>
-
-            <Border Grid.Row="1" Style="{StaticResource Card}" Padding="10">
-              <TabControl x:Name="TabInventoryRelations" Background="Transparent" BorderThickness="0">
+              <TabControl x:Name="TabInventoryRelations"
+                          Background="Transparent"
+                          BorderThickness="0"
+                          VerticalAlignment="Stretch"
+                          Padding="0">
                 <TabItem Header="Relações de saída">
-                  <DockPanel Margin="0,8,0,0">
+                  <DockPanel Margin="0,8,0,0" LastChildFill="True">
                     <TextBlock x:Name="TxtOutgoingCount" DockPanel.Dock="Top"
-                               Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="2,0,0,6"/>
+                               Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="2,0,0,8"/>
                     <ListBox x:Name="LstOutgoingRelations"
                              DisplayMemberPath="CompactDisplay"
                              BorderThickness="0"
                              Background="Transparent"
-                             SelectionChanged="InventoryRelation_OnSelectionChanged"/>
+                             VerticalAlignment="Stretch"
+                             SelectionChanged="InventoryRelation_OnSelectionChanged">
+                      <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                          <Setter Property="Padding" Value="10,7"/>
+                          <Setter Property="Margin" Value="0,0,0,2"/>
+                          <Setter Property="FontSize" Value="13"/>
+                        </Style>
+                      </ListBox.ItemContainerStyle>
+                    </ListBox>
                   </DockPanel>
                 </TabItem>
                 <TabItem Header="Relações de entrada">
-                  <DockPanel Margin="0,8,0,0">
+                  <DockPanel Margin="0,8,0,0" LastChildFill="True">
                     <TextBlock x:Name="TxtIncomingCount" DockPanel.Dock="Top"
-                               Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="2,0,0,6"/>
+                               Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="2,0,0,8"/>
                     <ListBox x:Name="LstIncomingRelations"
                              DisplayMemberPath="CompactDisplay"
                              BorderThickness="0"
                              Background="Transparent"
-                             SelectionChanged="InventoryRelation_OnSelectionChanged"/>
+                             VerticalAlignment="Stretch"
+                             SelectionChanged="InventoryRelation_OnSelectionChanged">
+                      <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                          <Setter Property="Padding" Value="10,7"/>
+                          <Setter Property="Margin" Value="0,0,0,2"/>
+                          <Setter Property="FontSize" Value="13"/>
+                        </Style>
+                      </ListBox.ItemContainerStyle>
+                    </ListBox>
                   </DockPanel>
                 </TabItem>
               </TabControl>
-            </Border>
+            </DockPanel>
+          </Border>
 
-            <GridSplitter Grid.Row="2" Height="8" HorizontalAlignment="Stretch" Background="Transparent"/>
+          <GridSplitter Grid.Column="3" Width="8" HorizontalAlignment="Stretch" Background="Transparent"/>
 
-            <Border Grid.Row="3" Style="{StaticResource Card}" Padding="14">
-              <Grid>
-                <Grid.RowDefinitions>
-                  <RowDefinition Height="Auto"/>
-                  <RowDefinition Height="*" MinHeight="80"/>
-                  <RowDefinition Height="Auto"/>
-                  <RowDefinition Height="0.9*" MinHeight="70"/>
-                  <RowDefinition Height="Auto"/>
-                  <RowDefinition Height="0.85*" MinHeight="60"/>
-                </Grid.RowDefinitions>
+          <Border Grid.Column="4" Style="{StaticResource Card}" Padding="14,12" VerticalAlignment="Stretch">
+            <Grid>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*" MinHeight="120"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto" MaxHeight="160"/>
+              </Grid.RowDefinitions>
 
-                <DockPanel Grid.Row="0" Margin="0,0,0,8">
-                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button x:Name="BtnNavigateRelatedFrom" Content="Ir para origem"
-                            Style="{StaticResource GhostButton}" IsEnabled="False"
-                            Click="BtnNavigateRelatedFrom_Click" Margin="0,0,8,0"/>
-                    <Button x:Name="BtnNavigateRelatedTo" Content="Ir para destino"
-                            Style="{StaticResource GhostButton}" IsEnabled="False"
-                            Click="BtnNavigateRelatedTo_Click"/>
-                  </StackPanel>
-                  <TextBlock Text="Detalhe da relação" FontSize="12" FontWeight="SemiBold"
-                             Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-                </DockPanel>
+              <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                  <Button x:Name="BtnNavigateRelatedFrom" Content="Ir para origem"
+                          Style="{StaticResource GhostButton}" IsEnabled="False"
+                          Click="BtnNavigateRelatedFrom_Click" Margin="0,0,8,0" Height="32"/>
+                  <Button x:Name="BtnNavigateRelatedTo" Content="Ir para destino"
+                          Style="{StaticResource GhostButton}" IsEnabled="False"
+                          Click="BtnNavigateRelatedTo_Click" Height="32" Margin="0"/>
+                </StackPanel>
+                <TextBlock Text="Detalhe da relação" FontSize="14" FontWeight="SemiBold"
+                           Foreground="{StaticResource TextBrush}" VerticalAlignment="Center"/>
+              </DockPanel>
 
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                  <TextBlock x:Name="TxtRelationDetailBody"
-                             Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                             FontFamily="Consolas" FontSize="11"
-                             Text="Seleccione uma relação de saída ou de entrada."/>
-                </ScrollViewer>
+              <TextBlock Grid.Row="1" x:Name="TxtRelationDetailBody"
+                         Foreground="{StaticResource SoftBrush}" TextWrapping="Wrap"
+                         FontSize="13" LineHeight="20" Margin="0,0,0,12"
+                         Text="Seleccione uma relação de saída ou de entrada."/>
 
-                <DockPanel Grid.Row="2" Margin="0,10,0,6">
-                  <TextBlock x:Name="TxtFieldMappingCount" DockPanel.Dock="Right"
-                             Foreground="{StaticResource MutedBrush}" FontSize="11"
-                             VerticalAlignment="Center"/>
-                  <TextBlock Text="Mapeamentos de campos" FontSize="12" FontWeight="SemiBold"
-                             Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
-                </DockPanel>
+              <DockPanel Grid.Row="2" Margin="0,0,0,8">
+                <TextBlock x:Name="TxtFieldMappingCount" DockPanel.Dock="Right"
+                           Foreground="{StaticResource MutedBrush}" FontSize="12"
+                           VerticalAlignment="Center"/>
+                <TextBlock Text="Mapeamentos de campos" FontSize="13" FontWeight="SemiBold"
+                           Foreground="{StaticResource TextBrush}" VerticalAlignment="Center"/>
+              </DockPanel>
 
-                <ListBox Grid.Row="3" x:Name="LstFieldMappings"
-                         DisplayMemberPath="CompactDisplay"
-                         BorderThickness="0"
-                         Background="Transparent"
-                         SelectionChanged="FieldMapping_OnSelectionChanged"/>
+              <ListBox Grid.Row="3" x:Name="LstFieldMappings"
+                       DisplayMemberPath="CompactDisplay"
+                       BorderThickness="0"
+                       Background="Transparent"
+                       VerticalAlignment="Stretch"
+                       SelectionChanged="FieldMapping_OnSelectionChanged">
+                <ListBox.ItemContainerStyle>
+                  <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                    <Setter Property="Padding" Value="10,7"/>
+                    <Setter Property="Margin" Value="0,0,0,2"/>
+                    <Setter Property="FontSize" Value="12"/>
+                  </Style>
+                </ListBox.ItemContainerStyle>
+              </ListBox>
 
-                <TextBlock Grid.Row="4" Text="Detalhe do mapeamento" FontSize="11" FontWeight="SemiBold"
-                           Foreground="{StaticResource MutedBrush}" Margin="0,8,0,4"/>
+              <TextBlock Grid.Row="4" Text="Detalhe do mapeamento" FontSize="12" FontWeight="SemiBold"
+                         Foreground="{StaticResource TextBrush}" Margin="0,12,0,6"/>
 
-                <ScrollViewer Grid.Row="5" VerticalScrollBarVisibility="Auto">
-                  <TextBlock x:Name="TxtFieldMappingDetailBody"
-                             Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                             FontFamily="Consolas" FontSize="11"
-                             Text="Seleccione um mapeamento."/>
-                </ScrollViewer>
-              </Grid>
-            </Border>
-          </Grid>
+              <ScrollViewer Grid.Row="5" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0"
+                            MaxHeight="140">
+                <TextBlock x:Name="TxtFieldMappingDetailBody"
+                           Foreground="{StaticResource SoftBrush}" TextWrapping="Wrap"
+                           FontSize="12" LineHeight="18"
+                           Text="Seleccione um mapeamento."/>
+              </ScrollViewer>
+            </Grid>
+          </Border>
         </Grid>
       </Grid>
 
@@ -400,7 +602,10 @@
         </Grid.RowDefinitions>
 
         <DockPanel Margin="0,0,0,12">
-          <TextBlock Style="{StaticResource PageTitle}" Text="Explorador" Margin="0" VerticalAlignment="Center"/>
+          <StackPanel>
+            <TextBlock Style="{StaticResource PageEyebrow}" Text="DESCOBRIR"/>
+            <TextBlock Style="{StaticResource PageTitle}" Text="Explorador" Margin="0"/>
+          </StackPanel>
           <TextBlock x:Name="TxtResultCount" DockPanel.Dock="Right" VerticalAlignment="Center"
                      Foreground="{StaticResource MutedBrush}" FontSize="12"/>
         </DockPanel>
@@ -458,6 +663,8 @@
               <ComboBoxItem Content="CSS/JS Web (cssjs)" Tag="phc.web_cssjs"/>
               <ComboBoxItem Content="Grelhas ocultas (formc)" Tag="phc.hidden_grid"/>
               <ComboBoxItem Content="Ecrãs personalizados (formb)" Tag="phc.custom_screen"/>
+              <ComboBoxItem Content="Painéis de informação (pdu)" Tag="phc.info_panel"/>
+              <ComboBoxItem Content="Páginas de painel (pdup)" Tag="phc.info_panel_page"/>
               <ComboBoxItem Content="Funções T-SQL (ftu)" Tag="phc.user_tsql_function"/>
               <ComboBoxItem Content="Tabelas custom (u_*)" Tag="table"/>
               <ComboBoxItem Content="Views" Tag="view"/>
@@ -493,10 +700,10 @@
             <ColumnDefinition Width="*" MinWidth="420"/>
           </Grid.ColumnDefinitions>
 
-          <Border Grid.Column="0" Style="{StaticResource Card}" Padding="10">
+          <Border Grid.Column="0" Style="{StaticResource Card}" Padding="8,10">
             <DockPanel>
-              <TextBlock DockPanel.Dock="Top" Text="Categorias" FontSize="12" FontWeight="SemiBold"
-                         Foreground="{StaticResource MutedBrush}" Margin="4,2,4,8"/>
+              <TextBlock DockPanel.Dock="Top" Text="Categorias" FontSize="11" FontWeight="SemiBold"
+                         Foreground="{StaticResource MutedBrush}" Margin="8,0,8,6"/>
               <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <ItemsControl x:Name="LstObjectGroups">
                   <ItemsControl.ItemTemplate>
@@ -504,19 +711,29 @@
                       <Expander Style="{StaticResource ExplorerAccordion}"
                                 IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
                         <Expander.Header>
-                          <DockPanel>
-                            <TextBlock Text="{Binding Title}" Foreground="{StaticResource TextBrush}"/>
-                            <Border DockPanel.Dock="Right" Background="#1F2630" CornerRadius="8" Padding="8,2" Margin="8,0,4,0">
-                              <TextBlock Text="{Binding Count}" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
-                            </Border>
+                          <DockPanel LastChildFill="True">
+                            <TextBlock DockPanel.Dock="Right"
+                                       Text="{Binding Count}"
+                                       FontSize="11"
+                                       Foreground="{StaticResource MutedBrush}"
+                                       VerticalAlignment="Center"
+                                       Margin="10,0,2,0"/>
+                            <TextBlock Text="{Binding Title}"
+                                       FontSize="13"
+                                       FontWeight="Medium"
+                                       Foreground="{StaticResource TextBrush}"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center"/>
                           </DockPanel>
                         </Expander.Header>
                         <ListBox ItemsSource="{Binding Items}"
                                  DisplayMemberPath="Display"
                                  BorderThickness="0"
                                  Background="Transparent"
+                                 Padding="0"
                                  MaxHeight="320"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 ItemContainerStyle="{StaticResource ExplorerCategoryItem}"
                                  SelectionChanged="GroupedObject_OnSelectionChanged"/>
                       </Expander>
                     </DataTemplate>
@@ -540,12 +757,13 @@
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
                   <Button Content="Copiar" Click="BtnCopyAll_Click" Margin="0,0,6,0"/>
-                  <Button Content="Selecção" Click="BtnCopySelection_Click" Margin="0,0,6,0"/>
+                  <Button Content="Selecção" Click="BtnCopySelection_Click" Margin="0,0,6,0"
+                          ToolTip="Mostra e copia o texto seleccionado no editor"/>
                   <Button Content="Localizar" Style="{StaticResource GhostButton}" Click="BtnFindInCode_Click"
                           ToolTip="Ctrl+F" Margin="0"/>
                 </StackPanel>
               </DockPanel>
-              <Border Background="#0F1218" CornerRadius="10" BorderBrush="{StaticResource BorderBrushKey}" BorderThickness="1"
+              <Border Background="{StaticResource BgBrush}" CornerRadius="10" BorderBrush="{StaticResource BorderBrushKey}" BorderThickness="1"
                       ClipToBounds="True">
                 <avalonEdit:TextEditor x:Name="CodeEditor"
                                        FontFamily="Cascadia Code, Consolas"
@@ -553,9 +771,12 @@
                                        ShowLineNumbers="True"
                                        IsReadOnly="True"
                                        WordWrap="False"
-                                       Background="#0F1218"
-                                       Foreground="#E8E6E1"
-                                       Padding="4"/>
+                                       Focusable="True"
+                                       Background="{StaticResource BgBrush}"
+                                       Foreground="{StaticResource TextBrush}"
+                                       Padding="4"
+                                       VerticalScrollBarVisibility="Auto"
+                                       HorizontalScrollBarVisibility="Auto"/>
               </Border>
             </DockPanel>
           </Border>
@@ -569,38 +790,41 @@
           <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <StackPanel Margin="0,0,0,16">
+          <TextBlock Style="{StaticResource PageEyebrow}" Text="CONHECIMENTO"/>
           <TextBlock Style="{StaticResource PageTitle}" Text="Análise técnica"/>
           <TextBlock Style="{StaticResource PageSubtitle}"
-                     Text="Relações derivadas a partir dos factos (ex.: FK entre tabelas custom u_*). O inventário de código está no Explorador."/>
-          <TextBlock x:Name="TxtAnalysisEmpty" Visibility="Collapsed" Margin="0,0,0,0"
-                     Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                     Text="Sem relações para mostrar. Após a recolha, aparecem aqui as FK das tabelas custom (u_*)."/>
+                     Text="Mapa de ligações entre tabelas: dbo.rel / dbo.dtl (declaradas no PHC) e foreign keys SQL (derivadas). O código de personalizações está no Explorador."/>
+          <TextBlock x:Name="TxtAnalysisCount" Margin="0,8,0,0" Foreground="{StaticResource SoftBrush}" FontSize="12"/>
         </StackPanel>
-        <DataGrid x:Name="GridRelations" AutoGenerateColumns="False" IsReadOnly="True"
-                  CanUserAddRows="False" CanUserDeleteRows="False"
-                  RowHeaderWidth="0">
-          <DataGrid.Columns>
-            <DataGridTextColumn Header="Camada" Binding="{Binding Layer}" Width="100"
-                                ElementStyle="{StaticResource DataGridCellText}"/>
-            <DataGridTextColumn Header="Tipo" Binding="{Binding RelationType}" Width="160"
-                                ElementStyle="{StaticResource DataGridCellText}"/>
-            <DataGridTextColumn Header="De" Binding="{Binding FromObjectId}" Width="*"
-                                ElementStyle="{StaticResource DataGridCellText}"/>
-            <DataGridTextColumn Header="Para" Binding="{Binding ToObjectId}" Width="*"
-                                ElementStyle="{StaticResource DataGridCellText}"/>
-            <DataGridTextColumn Header="Confiança" Binding="{Binding Confidence}" Width="90"
-                                ElementStyle="{StaticResource DataGridCellText}"/>
-            <DataGridTextColumn Header="Validação" Binding="{Binding ValidationState}" Width="110"
-                                ElementStyle="{StaticResource DataGridCellText}"/>
-            <DataGridTextColumn Header="Explicação" Binding="{Binding Explanation}" Width="2*"
-                                ElementStyle="{StaticResource DataGridCellText}"/>
-          </DataGrid.Columns>
-        </DataGrid>
+        <Grid Grid.Row="1">
+          <DataGrid x:Name="GridRelations" AutoGenerateColumns="False" IsReadOnly="True"
+                    CanUserAddRows="False" CanUserDeleteRows="False"
+                    RowHeaderWidth="0">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Tipo" Binding="{Binding RelationType}" Width="100"
+                                  ElementStyle="{StaticResource DataGridCellText}"/>
+              <DataGridTextColumn Header="De" Binding="{Binding FromObjectId}" Width="*"
+                                  ElementStyle="{StaticResource DataGridCellText}"/>
+              <DataGridTextColumn Header="Para" Binding="{Binding ToObjectId}" Width="*"
+                                  ElementStyle="{StaticResource DataGridCellText}"/>
+              <DataGridTextColumn Header="Expressão / explicação" Binding="{Binding Explanation}" Width="2*"
+                                  ElementStyle="{StaticResource DataGridCellText}"/>
+            </DataGrid.Columns>
+          </DataGrid>
+          <Border x:Name="PanelAnalysisEmpty" Visibility="Collapsed"
+                  Background="#CC10141A" Padding="24" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+            <TextBlock x:Name="TxtAnalysisEmpty"
+                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                       Text="Sem relações para mostrar. Após a recolha aparecem aqui as ligações dbo.rel / dbo.dtl e as FK SQL."/>
+          </Border>
+        </Grid>
       </Grid>
 
       <!-- Export -->
       <Grid x:Name="PageExport" Visibility="Collapsed">
         <StackPanel>
+          <TextBlock Style="{StaticResource PageEyebrow}" Text="OPERAÇÃO"/>
           <TextBlock Style="{StaticResource PageTitle}" Text="Exportação"/>
           <Border Style="{StaticResource Card}" Margin="0,0,0,16">
             <StackPanel>

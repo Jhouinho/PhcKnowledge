@@ -310,17 +310,46 @@ public static class InventoryRelationExplorer
 
     private static string FormatEndpoint(RelationEndpoint ep)
     {
-        if (!string.IsNullOrWhiteSpace(ep.SchemaName) && !string.IsNullOrWhiteSpace(ep.RawLabel))
+        if (string.IsNullOrWhiteSpace(ep.RawLabel))
         {
-            if (ep.RawLabel.Contains('.', StringComparison.Ordinal))
-            {
-                return ep.RawLabel;
-            }
-
-            return $"{ep.SchemaName}.{ep.RawLabel}";
+            return "(sem rótulo)";
         }
 
-        return string.IsNullOrWhiteSpace(ep.RawLabel) ? "(sem rótulo)" : ep.RawLabel;
+        var label = ep.RawLabel.Trim();
+        // Já vem qualificado (ex.: dbo.bo) — omitir schema dbo na UI.
+        if (label.Contains('.', StringComparison.Ordinal))
+        {
+            return StripDefaultSchema(label);
+        }
+
+        if (!string.IsNullOrWhiteSpace(ep.SchemaName)
+            && !ep.SchemaName.Equals("dbo", StringComparison.OrdinalIgnoreCase))
+        {
+            return $"{ep.SchemaName}.{label}";
+        }
+
+        return label;
+    }
+
+    private static string StripDefaultSchema(string qualified)
+    {
+        if (qualified.StartsWith("dbo.", StringComparison.OrdinalIgnoreCase))
+        {
+            return qualified[4..];
+        }
+
+        if (qualified.StartsWith("table:dbo.", StringComparison.OrdinalIgnoreCase))
+        {
+            return qualified["table:dbo.".Length..];
+        }
+
+        if (qualified.StartsWith("table:", StringComparison.OrdinalIgnoreCase))
+        {
+            var rest = qualified["table:".Length..];
+            return rest.StartsWith("dbo.", StringComparison.OrdinalIgnoreCase) ? rest[4..] : rest;
+        }
+
+        return qualified;
     }
 
     private static string DescribeEvidenceKinds(IReadOnlyList<RelationEvidence> links)

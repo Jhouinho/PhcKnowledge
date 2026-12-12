@@ -37,6 +37,8 @@ public sealed class ObjectOperationResolverTests
     [InlineData(ObjectKind.PhcWebCssJs, "cssjs", KnownOperations.PhcCssjs)]
     [InlineData(ObjectKind.PhcHiddenGrid, "formc", KnownOperations.PhcFormc)]
     [InlineData(ObjectKind.PhcCustomScreen, "formb", KnownOperations.PhcFormb)]
+    [InlineData(ObjectKind.PhcInfoPanel, "pdu", KnownOperations.PhcPdu)]
+    [InlineData(ObjectKind.PhcInfoPanelPage, "pdup", KnownOperations.PhcPdup)]
     [InlineData(ObjectKind.PhcUserTsqlFunction, "ftu", KnownOperations.PhcFtu)]
     [InlineData(ObjectKind.PhcUserTsqlFunction, "sys.objects", KnownOperations.PhcFtu)]
     public void Resolves_Phc_Object_Kind_And_Source_Variant(
@@ -54,7 +56,9 @@ public sealed class ObjectOperationResolverTests
     [Fact]
     public void Rejects_Unknown_Object_Kind()
     {
-        var result = ObjectOperationResolver.Resolve(Create("phc.campo_definition", "phc.customizations", """{"source":"campos"}"""));
+        // Dashboard-local heuristic — must never map to an IKP observing operation.
+        var result = ObjectOperationResolver.Resolve(
+            Create(ObjectKind.PhcStockDimensions, "sql.server.structure"));
 
         Assert.False(result.IsResolved);
         Assert.Equal("object_kind_unsupported", result.DiagnosticCode);

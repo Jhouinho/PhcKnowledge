@@ -28,6 +28,8 @@ public static class SourceIdentityResolver
             [ObjectKind.PhcWebCssJs] = new("cssjs", "phc.table:dbo.cssjs"),
             [ObjectKind.PhcHiddenGrid] = new("formc", "phc.table:dbo.formc"),
             [ObjectKind.PhcCustomScreen] = new("formb", "phc.table:dbo.formb"),
+            [ObjectKind.PhcInfoPanel] = new("pdu", "phc.table:dbo.pdu"),
+            [ObjectKind.PhcInfoPanelPage] = new("pdup", "phc.table:dbo.pdup"),
             [ObjectKind.PhcUserTsqlFunction] = new("ftu", "phc.table:dbo.ftu")
         };
 
