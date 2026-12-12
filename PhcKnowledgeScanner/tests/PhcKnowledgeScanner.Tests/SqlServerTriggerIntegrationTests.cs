@@ -4,6 +4,7 @@ using PhcKnowledgeScanner.Abstractions.Collectors;
 using PhcKnowledgeScanner.Abstractions.Coverage;
 using PhcKnowledgeScanner.Abstractions.Inventory;
 using PhcKnowledgeScanner.Collectors.Sql;
+using PhcKnowledgeScanner.Collectors.Phc;
 using PhcKnowledgeScanner.Workspace;
 
 namespace PhcKnowledgeScanner.Tests;
@@ -61,6 +62,17 @@ public sealed class SqlServerTriggerIntegrationTests
             Assert.Equal("verified", fullCoverage.Scope!["completeness"]);
             Assert.Equal("database_view_definition", fullCoverage.Scope["metadataVisibility"]);
 
+            var fullCustomizations = await RunPhcCustomizationsCollectorAsync(
+                adminConnectionString, $"integration/user-fields/full/{suffix}");
+            var fullUserFieldsCoverage = Assert.Single(
+                fullCustomizations.Coverages,
+                x => x.OperationId == KnownOperations.PhcUserFields
+                    && x.Scope is not null
+                    && x.Scope.TryGetValue("source", out var source)
+                    && source == "sys.columns");
+            Assert.Equal(OperationExecutionResult.Succeeded, fullUserFieldsCoverage.Result);
+            Assert.Equal("complete", fullUserFieldsCoverage.Scope!["completeness"]);
+
             var standard = Assert.Single(full.Triggers, x => x.Name == standardTrigger);
             var standardSummary = ParseSummary(standard);
             Assert.Equal(standardTable, standardSummary.RootElement.GetProperty("parentName").GetString());
@@ -89,6 +101,20 @@ public sealed class SqlServerTriggerIntegrationTests
             Assert.Equal("unknown", restrictedCoverage.Scope!["completeness"]);
             Assert.Equal("not_verified", restrictedCoverage.Scope["metadataVisibility"]);
             Assert.Contains(restricted.Issues, x => x.Code == "sql.trigger.metadata_completeness_unverified");
+
+            var restrictedUserFields = await RunPhcCustomizationsCollectorAsync(
+                restrictedConnectionString, $"integration/user-fields/restricted/{suffix}");
+            var restrictedUserFieldsCoverage = Assert.Single(
+                restrictedUserFields.Coverages,
+                x => x.OperationId == KnownOperations.PhcUserFields
+                    && x.Scope is not null
+                    && x.Scope.TryGetValue("source", out var source)
+                    && source == "sys.columns");
+            Assert.Equal(OperationExecutionResult.Partial, restrictedUserFieldsCoverage.Result);
+            Assert.Equal(ContentAvailability.Partial, restrictedUserFieldsCoverage.ContentAvailability);
+            Assert.Equal("unknown", restrictedUserFieldsCoverage.Scope!["completeness"]);
+            Assert.Contains(restrictedUserFields.Issues, x =>
+                x.Code == "phc.user_fields.metadata_visibility_limited");
 
             var restrictedStandard = Assert.Single(restricted.Triggers, x => x.Name == standardTrigger);
             Assert.Null(restrictedStandard.DefinitionArtifactId);
@@ -121,6 +147,21 @@ public sealed class SqlServerTriggerIntegrationTests
                 x.Code == "sql.trigger.metadata_completeness_unverified");
             Assert.Contains(objectDenied.Triggers, x => x.Name == standardTrigger);
             Assert.DoesNotContain(objectDenied.Triggers, x => x.Name == customTrigger);
+
+            // Mesmo com VIEW DEFINITION na base de dados, um DENY ao nível
+            // de uma tabela impede provar visibilidade global de sys.columns.
+            var objectDeniedUserFields = await RunPhcCustomizationsCollectorAsync(
+                restrictedConnectionString, $"integration/user-fields/object-denied/{suffix}");
+            var objectDeniedUserFieldsCoverage = Assert.Single(
+                objectDeniedUserFields.Coverages,
+                x => x.OperationId == KnownOperations.PhcUserFields
+                    && x.Scope is not null
+                    && x.Scope.TryGetValue("source", out var source)
+                    && source == "sys.columns");
+            Assert.Equal(OperationExecutionResult.Partial, objectDeniedUserFieldsCoverage.Result);
+            Assert.Equal("unknown", objectDeniedUserFieldsCoverage.Scope!["completeness"]);
+            Assert.Contains(objectDeniedUserFields.Issues, x =>
+                x.Code == "phc.user_fields.metadata_visibility_limited");
         }
         finally
         {
@@ -197,6 +238,26 @@ public sealed class SqlServerTriggerIntegrationTests
                 END;
                 """);
         }
+    }
+
+    private static async Task<CollectorResult> RunPhcCustomizationsCollectorAsync(
+        string connectionString,
+        string scanId)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "PhcKnowledgeScanner-sql-integration", Guid.NewGuid().ToString("N"));
+        await using var workspace = await SqliteScanWorkspace.CreateAsync(root, CancellationToken.None);
+        await workspace.InitializeAsync(scanId, "sql-server-integration", CancellationToken.None);
+
+        var context = new ScanContext
+        {
+            InstallationId = "sql-server-integration",
+            OutputRoot = root,
+            Mode = ScanMode.Full,
+            SqlConnectionString = connectionString,
+            Workspace = workspace
+        };
+
+        return await new PhcCustomizationsCollector().CollectAsync(context, CancellationToken.None);
     }
 
     private static async Task<CollectorSnapshot> RunCollectorAsync(string connectionString, string scanId)
